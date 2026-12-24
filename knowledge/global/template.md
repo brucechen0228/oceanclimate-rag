@@ -1,7 +1,7 @@
 ---
 draft: true
 title: 待填寫
-country: global
+chapter: global
 source: ''
 source_url: ''
 year: null

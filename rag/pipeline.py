@@ -3,8 +3,8 @@ from .config import MODEL
 from .vector_store import retrieve
 from visualizations.registry import catalog
 
-def ask(question,country=None):
-    hits=retrieve(question,country)
+def ask(question,chapter=None):
+    hits=retrieve(question,chapter)
     if not hits: return {'answer':'知識庫沒有足夠資料。請先加入正式文件並建立索引。','sources':[],'chart_ids':[]}
     from openai import OpenAI
     evidence=[dict(h,id=f'S{i}') for i,h in enumerate(hits,1)]
