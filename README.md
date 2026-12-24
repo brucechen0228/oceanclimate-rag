@@ -24,12 +24,12 @@ flowchart TD
     UI --> API[FastAPI]
     API --> R[RAG Pipeline]
     Q[Markdown / PDF] --> I[Loader + Chunker]
-    I --> E[OpenAI Embeddings]
+    I --> E[OpenAI / Gemini Embeddings]
     E --> V[(ChromaDB)]
     R --> V
     V --> R
-    R --> L[OpenAI LLM]
-    L --> C[引用編號檢查]
+    R --> L[OpenAI / Gemini LLM]
+    L --> C[引用正規化與檢查]
     C --> API
     C --> G[Chart Registry]
     F[metadata.json + figure.json / index.html] --> G
@@ -42,7 +42,7 @@ flowchart TD
 | Python 3.11 | 建議開發環境 |
 | Streamlit | 聊天介面、章節篩選、來源及圖表顯示 |
 | FastAPI | RAG 與圖表 API |
-| OpenAI API | Embedding 與回答生成 |
+| OpenAI / Gemini API | Embedding、追問改寫與回答生成（支援 OpenAI 相容端點） |
 | ChromaDB | 本機持久化向量索引 |
 | PyYAML / pypdf | Markdown metadata 與 PDF 文字解析 |
 | Plotly / D3.js | 互動式圖表（支援 `plotly-json` 與 `d3-html`） |
@@ -52,15 +52,15 @@ flowchart TD
 
 ```text
 oceanclimate-rag/
-├── app.py                     # Streamlit 前端（依章節篩選與圖表分流渲染）
+├── app.py                     # Streamlit 前端（章節篩選、多輪追問與圖表分流渲染）
 ├── backend/
-│   └── main.py                # FastAPI endpoints（v0.2.0）
+│   └── main.py                # FastAPI endpoints（v0.2.0，含 API 錯誤處理與 history 驗證）
 ├── rag/
-│   ├── config.py              # 路徑、模型及環境設定
+│   ├── config.py              # 路徑、模型、門檻與 OpenAI/Gemini client 設定
 │   ├── loader.py              # Markdown / PDF 讀取（依目錄判定 chapter）
-│   ├── chunker.py             # 文字切割
-│   ├── vector_store.py        # Embedding、索引、分章檢索
-│   └── pipeline.py            # 回答生成、引用與圖表配對
+│   ├── chunker.py             # 依標題、段落與表格結構切塊
+│   ├── vector_store.py        # Embedding、索引、分章與相關性門檻檢索
+│   └── pipeline.py            # 追問改寫、回答生成、引用正規化與重試、圖表配對
 ├── knowledge/
 │   ├── ch2/                   # 第二章：臺灣氣候變遷分析（4 份正式文件＋template.md）
 │   │   ├── sea_level_rise.md
@@ -82,8 +82,10 @@ oceanclimate-rag/
 │   ├── ch3/                   # 第三章圖表目錄（完成後須附 CHART_GUIDE.md）
 │   └── ch4/                   # 第四章圖表目錄（完成後須附 CHART_GUIDE.md）
 ├── data/                      # 規格文件與組員原始資料（可依章節建立子目錄）
-├── scripts/ingest.py          # 建立／更新索引
-├── tests/test_core.py         # 單元測試（11 項）
+├── scripts/
+│   ├── ingest.py              # 建立／更新向量索引
+│   └── calibrate.py           # 校準 RAG_MAX_DISTANCE 相關性門檻
+├── tests/test_core.py         # 單元測試（19 項）
 ├── storage/                   # 執行後產生，不提交 Git
 ├── .env.example               # 環境設定範本
 ├── .gitignore
@@ -109,7 +111,7 @@ oceanclimate-rag/
 
 ### 4.1 前置需求
 
-安裝 Python 3.11、Git，並準備可使用 OpenAI API 的金鑰及網路連線。ChatGPT 訂閱不包含 API 額度。以下指令均在包含 `requirements.txt` 的 repo 根目錄執行。
+安裝 Python 3.11、Git，並準備 **OpenAI API Key** 或 **Google Gemini API Key**（二選一即可，均需網路連線）。注意：ChatGPT 訂閱不包含 OpenAI API 額度；若使用 Gemini API，可至 Google AI Studio 申請免費層金鑰進行課程 DEMO。以下指令均在包含 `requirements.txt` 的 repo 根目錄執行。
 
 若使用 GitHub，先從實際 repository 頁面複製 clone URL，執行 `git clone <repo-url>`（替換占位符），再進入下載的資料夾。若使用 ZIP，直接解壓縮並進入專案資料夾。
 
@@ -133,17 +135,42 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-### 4.3 設定 API
+### 4.3 設定 API（OpenAI 或 Gemini 二選一）
+
+#### 方式 A：使用 OpenAI API Key
 
 編輯 `.env`：
 
 ```dotenv
-OPENAI_API_KEY=your_api_key_here
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_BASE_URL=
 OPENAI_MODEL=gpt-4o-mini
 EMBEDDING_MODEL=text-embedding-3-small
+RAG_MAX_DISTANCE=
 ```
 
-替換金鑰占位符，不要提交 `.env` 或在群組中分享金鑰。模型可依 API 帳戶可用性調整；更換 Embedding 模型後必須重新建立索引。
+#### 方式 B：使用 Google Gemini API Key（免費層可用，免改程式碼）
+
+Google Gemini API 官方提供 OpenAI 相容端點，系統使用的 `openai` SDK 會自動讀取 `OPENAI_BASE_URL`，且 ChromaDB 會依 `EMBEDDING_MODEL` 名稱自動分開建立索引集合，因此**完全不需要修改任何程式碼**：
+
+1. 前往 [Google AI Studio](https://aistudio.google.com/apikey) 登入 Google 帳號並建立一組 API Key。
+2. 編輯 `.env`，將 Gemini API Key 填入 `OPENAI_API_KEY`，並設定相容端點與 Gemini 模型：
+
+```dotenv
+OPENAI_API_KEY=your_gemini_api_key_here
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+OPENAI_MODEL=gemini-2.5-flash
+EMBEDDING_MODEL=gemini-embedding-001
+RAG_MAX_DISTANCE=
+```
+
+3. 儲存 `.env` 後，執行 `python -m scripts.ingest` 建立 Gemini 向量索引，再執行 `python -m scripts.calibrate` 校準 `RAG_MAX_DISTANCE`。
+
+> **注意事項**：
+> - 請替換金鑰占位符，**切勿提交 `.env`** 或在群組中分享金鑰。
+> - 在 OpenAI 與 Gemini 之間切換（或更換任何 `EMBEDDING_MODEL`）後，務必重新執行 `python -m scripts.ingest` 與 `python -m scripts.calibrate`。
+> - `RAG_MAX_DISTANCE` 留空代表不過濾，待下方校準後再填入。
+> - 使用 Gemini 免費額度時若短時間頻繁提問可能觸發 `429` 速率限制，稍候幾秒重試即可。
 
 ### 4.4 建立知識庫索引
 
@@ -156,6 +183,16 @@ python -m scripts.ingest
 索引保存在 `storage/chroma/`。每次執行會重新向量化目前文件並移除已不存在的舊 chunk，可能產生 API 費用。不要同時執行多個 ingestion；建議先停止後端再更新索引。
 
 > **從舊版 v0.1 升級提醒**：v0.2 將向量庫篩選欄位由 `country` 改為 `chapter`。若本機已存在舊版 `storage/chroma/`，請先刪除該資料夾後再重新執行 `python -m scripts.ingest`，避免分章檢索找不到資料。
+
+#### 校準相關性門檻（`RAG_MAX_DISTANCE`）
+
+不同 Embedding 模型的 cosine distance 分布差異很大，請勿自行猜測門檻值。建立索引後執行校準腳本，觀察 8 個相關問題與 8 個無關問題的未過濾最小距離：
+
+```bash
+python -m scripts.calibrate
+```
+
+若兩組距離有清楚分離區間，再將合適數值填入 `.env` 的 `RAG_MAX_DISTANCE`（若兩組重疊則暫留空白，勿硬設單一值）。設定後重啟後端即可套用。
 
 ### 4.5 啟動後端與前端
 
@@ -200,11 +237,14 @@ python -m http.server 8766 --directory visualizations/ch2
 
 ## 5. RAG 核心流程
 
-**Offline ingestion**：讀取 Markdown/PDF → 擷取 metadata（PDF 保留頁碼，章節依目錄判定）→ 以 1200 字元切割、200 字元重疊 → OpenAI Embedding → ChromaDB。
+**Offline ingestion**：讀取 Markdown/PDF → 擷取 metadata（PDF 保留頁碼，章節依目錄判定）→ **結構化切塊**（依 Markdown 標題分節並於每段開頭附上標題路徑、以段落為單位合併至 1200 字元內；表格盡量完整保留，超長時依列分割並重複表頭；超長段落依標點切分，單句超長再以 200 字元重疊切分；同時相容無標題純文字／PDF）→ OpenAI / Gemini Embedding → ChromaDB。
 
-**Online retrieval**：問題向量化 → cosine distance 向量搜尋（預設 top 5）→ 將證據及問題交給 LLM → 檢查回答中的 `[S1]` 等引用編號 → 回傳被引用的來源與其 `chart_ids`。
+**Online retrieval & generation**：
+1. **追問改寫（有對話歷史時）**：前端自動傳送目前章節中最近最多 3 筆有來源的問答歷史；後端先移除歷史回答中的舊 `[S1]` 標記，呼叫模型將追問改寫為可獨立理解的完整問題（無歷史時跳過改寫，歷史絕不進入 `evidence`）。
+2. **向量檢索與相關性門檻**：將（改寫後的）問題向量化 → cosine distance 向量搜尋（預設 top 5）→ 若已設定 `RAG_MAX_DISTANCE`，過濾掉距離大於門檻的結果；全數過濾時直接回傳「知識庫中找不到與此問題相關的資料。」且不呼叫對話模型。
+3. **生成回答與引用正規化／重試**：將證據與問題送給 LLM → 自動將 `[S1, S2]`、`[S1，S2]`、`[S1、S2]`、`【S1】`、`［S1］` 等寫法統一正規化為 `[S1][S2]` → 檢查所有引用編號皆存在於本次證據；若缺少有效引用或出現不存在編號，附可用編號清單自動重試一次 → 回傳被引用的來源與對應 `chart_ids`。
 
-目前章節篩選由 UI 或 API 指定，尚未實作自動章節辨識、BM25、reranking 或 NLI。聊天介面會保留畫面中的對話，但每次 API 請求只傳送當前問題，尚未提供多輪對話上下文。
+目前章節篩選由 UI 或 API 指定，尚未實作自動章節辨識、BM25、reranking 或 NLI。
 
 ## 6. 組員如何新增 Markdown / PDF
 
@@ -354,13 +394,27 @@ Registry 會遞迴尋找 `metadata.json`，要求 ID 全 repo 唯一、格式為
 | GET | `/api/charts` | 可用圖表 metadata 清單 |
 | GET | `/api/charts/{chart_id}` | 指定圖表酬載（含 `id`、`title`、`format`；`plotly-json` 含 `figure`，`d3-html` 含 `height` 與 `html`）；未知 ID 回傳 404 |
 
-在 Swagger 的 `/api/chat` 使用以下 request body：
+在 Swagger 的 `/api/chat` 使用以下 request body（`history` 為選用欄位，供多輪追問改寫使用）：
 
 ```json
-{"question":"臺灣周邊海域的海溫變遷與海洋酸化趨勢為何？","chapter":"ch2"}
+{
+  "question": "那南部呢？",
+  "chapter": "ch2",
+  "history": [
+    {
+      "question": "臺灣的海平面上升情形？",
+      "answer": "1993–2015 年臺灣沿海絕對海平面平均上升 2.2 ± 0.3 mm/yr。"
+    }
+  ]
+}
 ```
 
-`question` 長度為 1–4000 字元；`chapter` 可為 `ch2`、`ch3`、`ch4`、`global` 或 `null`（全部章節）。回傳格式示意：
+- `question`：長度 1–4000 字元。
+- `chapter`：可為 `ch2`、`ch3`、`ch4`、`global` 或 `null`（全部章節）。
+- `history`：選用，預設 `[]`，最多 3 筆（超過回傳 `422`）；每筆含 `question`（1–4000 字元）與 `answer`（1–8000 字元）。
+- **API 錯誤狀態碼**：金鑰／權限／模型名稱／連線／請求錯誤回 `502`、速率或額度上限回 `429`、模型服務逾時回 `504`，回應 `detail` 皆為繁體中文提示且不洩漏金鑰或原始錯誤。
+
+回傳格式示意：
 
 ```json
 {
@@ -412,25 +466,32 @@ git push -u origin feature/ch3
 python -m pytest -q
 ```
 
-現有 11 項單元測試涵蓋 chunking、文件草稿排除與第二章 4 份文件／圖表連結驗證、Registry 回傳型別、`d3-html` 載入與預設高度、草稿／示意圖表排除、重複 ID 阻擋、路徑穿越檢查、不支援格式檢查、`plotly-json` 向下相容，以及後端 `/api/charts` 與 `/api/charts/{chart_id}`（含 `404`）端點；端到端問答與圖表渲染仍需搭配實際索引驗證。
+現有 19 項離線單元測試（不需金鑰、不連網）涵蓋：
+- 結構化切塊（含基本重疊切塊、Markdown 標題路徑、不產出純標題段落、表格保留／重複表頭與無標題 PDF 純文字）
+- 文件草稿排除與第二章 4 份文件／4 組圖表連結驗證
+- Registry 掃描、`d3-html` 載入與預設高度、草稿／示意圖表排除、重複 ID、路徑穿越、不支援格式與 `plotly-json` 向下相容
+- 後端 `/api/charts`、`/api/charts/{chart_id}`（含 `404`）與 `/api/chat` 各類 OpenAI／Gemini API 錯誤狀態碼（`502`/`429`/`504`）
+- 引用正規化與失敗重試、相關性門檻過濾不呼叫對話模型，以及追問改寫、移除舊引用標記與 `history` 超過 3 筆回傳 `422`
 
 每次整合前建議確認：
 
 - [ ] 正式 Markdown / PDF 有可追溯報告頁碼與來源，且已重新索引。
+- [ ] 已執行 `python -m scripts.calibrate` 檢視距離分布，確認 `RAG_MAX_DISTANCE` 設定合理。
 - [ ] 圖表（`plotly-json` 或 `d3-html`）可正常讀取與渲染、ID 唯一、資料單位與期間正確。
 - [ ] 已同步建立／更新 `visualizations/<chapter>/CHART_GUIDE.md`（含動態圖表操作說明、對應視覺化理論依據與設計取捨）。
 - [ ] `/health`、`/api/charts` 正常回應。
-- [ ] `/api/chat` 能回傳有效引用，人工核對回答與原文一致。
+- [ ] `/api/chat` 能回傳有效引用、支援連續追問，且無關問題會回傳找不到相關資料。
 - [ ] 聊天介面能顯示對應圖表；缺少證據時不應捏造數字。
-- [ ] Git 未包含金鑰、向量索引或不必要的大型檔案。
+- [ ] Git 未包含 `.env` 金鑰、向量索引或不必要的大型檔案。
 
 ## 11. 常見問題 Troubleshooting
 
 | 問題 | 檢查方式 |
 | --- | --- |
 | ModuleNotFoundError | 確認虛擬環境已啟用並安裝 requirements |
-| API 401 / 429 | 檢查金鑰、模型權限、額度及速率限制 |
-| 知識庫沒有足夠資料 | 確認文件非草稿、PDF 有文字層、已 ingestion、章節選擇正確 |
+| API 429 / 502 / 504 | 檢查金鑰與權限、速率／額度上限、`OPENAI_MODEL` 名稱，以及使用 Gemini 時 `OPENAI_BASE_URL` 是否為 `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| 知識庫沒有足夠資料 | 確認文件非草稿、PDF 有文字層、已執行 `python -m scripts.ingest`、章節選擇正確 |
+| 找不到與此問題相關的資料 | 若相關問題也被擋掉，表示 `RAG_MAX_DISTANCE` 過嚴；請重跑 `python -m scripts.calibrate` 調整或暫留空白 |
 | 圖表未顯示 | 檢查 metadata、entrypoint、draft/demo、chart_ids 與回答引用 |
 | Duplicate chart id | 修改重複 ID 並同步 Markdown，再重新索引 |
 | 前端無法連線 | 確認後端已啟動且 8000 port 可用 |
@@ -439,13 +500,13 @@ python -m pytest -q
 
 ## 12. 目前限制與 Roadmap
 
-v0.2 已完成 `d3-html` 與 `plotly-json` 雙格式圖表平台架構、分章（`ch2`/`ch3`/`ch4`）檢索結構，以及**第二章（臺灣氣候變遷分析）**正式知識庫與 4 組 D3.js 互動圖表；第三章（未來推估）與第四章（領域衝擊）正式資料尚待補齊。本系統目前仍為本機開發版本，不含身份驗證或正式部署設定；向量搜尋尚未加入相關性門檻，引用編號檢查亦不等於完整事實驗證。OpenAI 端到端測試需有效金鑰，請勿直接公開部署，也不要將敏感或未授權文件送入 API。
+v0.2 已完成 `d3-html` 與 `plotly-json` 雙格式圖表平台架構、分章（`ch2`/`ch3`/`ch4`）檢索結構、可校準之相關性門檻（`RAG_MAX_DISTANCE`），以及**第二章（臺灣氣候變遷分析）**正式知識庫與 4 組 D3.js 互動圖表；第三章（未來推估）與第四章（領域衝擊）正式資料尚待補齊。本系統目前仍為本機開發版本，不含身份驗證或正式部署設定；引用編號檢查亦不等於完整事實驗證。OpenAI／Gemini 端到端測試需有效金鑰，請勿直接公開部署，也不要將敏感或未授權文件送入 API。
 
 版本進度與後續規劃：
 
 - **v0.1**（已完成）：基礎 RAG 骨架、FastAPI、Streamlit 與 `plotly-json` 圖表註冊。
-- **v0.2**（進行中）：✅ 平台擴充支援自包含 `d3-html` 圖表、✅ 分章架構重構與第二章正式知識庫及 4 組互動圖表；⏳ 第三章（未來推估）與第四章（領域衝擊）知識庫及圖表。
-- **v0.3**（規劃中）：Hybrid Search / Reranking 與相關性門檻。
+- **v0.2**（進行中）：✅ 平台擴充支援自包含 `d3-html` 圖表、✅ 分章架構重構與第二章正式知識庫及 4 組互動圖表、✅ API 錯誤處理／引用正規化與重試／標題與表格結構切塊／相關性門檻校準／多輪追問改寫；⏳ 第三章（未來推估）與第四章（領域衝擊）知識庫及圖表。
+- **v0.3**（規劃中）：Hybrid Search / Reranking。
 - **v0.4**（規劃中）：引用與 Faithfulness 評估。
 - **v0.5**（規劃中）：跨章節（現象 → 推估 → 衝擊）串聯分析與比較介面。
 - **v1.0**（規劃中）：系統評估與期末展示。

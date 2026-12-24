@@ -44,16 +44,33 @@ def show(result):
         r.raise_for_status()
         render_chart(r.json())
 
-for q, result in st.session_state.messages:
+def build_history(messages, current_chapter):
+    turns = []
+    for item in messages:
+        if item.get('chapter') != current_chapter:
+            continue
+        res = item.get('result') or {}
+        if not res.get('sources'):
+            continue
+        answer_text = (res.get('answer') or '')[:8000]
+        question_text = (item.get('question') or '')[:4000]
+        if question_text and answer_text:
+            turns.append({'question': question_text, 'answer': answer_text})
+    return turns[-3:]
+
+for item in st.session_state.messages:
+    q_hist = item['question']
+    result_hist = item['result']
     with st.chat_message('user'):
-        st.write(q)
+        st.write(q_hist)
     with st.chat_message('assistant'):
         try:
-            show(result)
+            show(result_hist)
         except Exception as e:
             st.error(str(e))
 
 if q := st.chat_input('詢問臺灣氣候變遷問題（第二、三、四章）'):
+    history = build_history(st.session_state.messages, chapter)
     with st.chat_message('user'):
         st.write(q)
     with st.chat_message('assistant'):
@@ -61,12 +78,21 @@ if q := st.chat_input('詢問臺灣氣候變遷問題（第二、三、四章）
             with st.spinner('檢索與生成中'):
                 r = requests.post(
                     base + '/api/chat',
-                    json={'question': q, 'chapter': chapter},
-                    timeout=120,
+                    json={'question': q, 'chapter': chapter, 'history': history},
+                    timeout=270,
                 )
-                r.raise_for_status()
+            if not r.ok:
+                detail = None
+                try:
+                    data = r.json()
+                    if isinstance(data, dict) and data.get('detail'):
+                        detail = data['detail']
+                except ValueError:
+                    detail = None
+                st.error(str(detail) if detail else f'後端服務發生錯誤（HTTP {r.status_code}），請稍後再試。')
+            else:
                 result = r.json()
-            st.session_state.messages.append((q, result))
-            show(result)
+                st.session_state.messages.append({'chapter': chapter, 'question': q, 'result': result})
+                show(result)
         except Exception as e:
-            st.error(f'請確認後端及 API 設定：{e}')
+            st.error(f'無法連線至後端服務，請確認後端是否已啟動：{e}')
