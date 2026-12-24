@@ -1,0 +1,13 @@
+{
+  "id": "taiwan_surrounding_seas",
+  "title": "臺灣周邊海域海溫變遷階段、海平面與海洋酸化對比",
+  "chapter": "ch2",
+  "topics": ["ocean_warming", "sea_surface_temperature", "ocean_acidification", "sea_level_rise"],
+  "format": "d3-html",
+  "entrypoint": "index.html",
+  "height": 560,
+  "source": "國家氣候變遷科學報告 2024 第二章 2.5 節（p.159–169）",
+  "source_url": "https://tccip.ncdr.nat.gov.tw/",
+  "unit": "°C/decade, mm/yr, pH unit/yr",
+  "draft": false
+}

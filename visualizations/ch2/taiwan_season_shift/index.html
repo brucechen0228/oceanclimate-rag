@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺灣 6 個百年測站夏長冬短變遷趨勢（百年 vs. 近 50 年）</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --warm-soft: #FDF2F1;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 540px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ocean);
+      line-height: 1.25;
+    }
+
+    .title-group .subtitle {
+      margin: 3px 0 0;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .badge-pill {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ocean);
+      background: var(--ocean-soft);
+      border: 1px solid #CBE0F5;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+
+    .seg-group {
+      display: inline-flex;
+      background: #E2E8F0;
+      padding: 2px;
+      border-radius: 7px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: var(--ocean);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+
+    .viz-panel {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      position: relative;
+      background: #FFFFFF;
+    }
+
+    .viz-panel svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .legend-footer {
+      flex-shrink: 0;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10.5px;
+      color: var(--slate);
+    }
+
+    .legend-items {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .source-note {
+      font-size: 9.8px;
+      color: var(--slate);
+      line-height: 1.35;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .erratum {
+      color: #9A3412;
+      font-weight: 600;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      background: rgba(15, 23, 42, 0.95);
+      color: #F8FAFC;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.45;
+      max-width: 295px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      transition: opacity 0.1s ease;
+      z-index: 25;
+    }
+
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-sec { font-weight: 700; font-size: 10.5px; margin-top: 4px; margin-bottom: 2px; }
+    .tooltip .tt-sec.sum { color: #FCA5A5; }
+    .tooltip .tt-sec.win { color: #7DD3FC; }
+    .tooltip .tt-grid {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 1px 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-note {
+      margin-top: 5px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+      color: #CBD5E1;
+      font-size: 10px;
+    }
+
+    .axis text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .seg-btn { font-size: 10px; padding: 3px 6px; }
+      .title-group h1 { font-size: 14.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>臺灣 6 個百年測站夏長冬短變遷趨勢（百年 vs. 近 50 年）</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill" id="contextBadge">基準期 1961–1990</span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="觀測期間切換">
+        <button class="tab-btn active" data-period="1971-2020" role="tab" aria-selected="true">近 50 年趨勢 (1971–2020)</button>
+        <button class="tab-btn" data-period="1921-2020" role="tab" aria-selected="false">百年趨勢 (1921–2020)</button>
+      </div>
+      <div class="seg-group" role="group" aria-label="視圖切換">
+        <button class="seg-btn active" data-view="length">季節長度伸縮條</button>
+        <button class="seg-btn" data-view="shift">起迄日偏移拆解</button>
+      </div>
+    </div>
+
+    <div class="viz-panel" id="vizPanel"></div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="erratum">勘誤註記：臺中 1971–2020 冬季長度原表誤漏負號，依正文 p.147 校正為 -10.35 day/decade</span>
+        <span>來源：國家氣候變遷科學報告 2024 表 2.2.5（中央氣象署，p.147–149）</span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    const DATA = {
+      "baseline": "1961–1990",
+      "note": "負值表示日期提早、日數減少；正值表示日期延後、日數增長或溫度上升。臺中 1971-2020 冬季長度依正文 p.147 校正為 -10.35。",
+      "records": [
+        {"station": "臺北", "period": "1921-2020", "summer": {"start": -2.81, "peak": -0.14, "end": 2.69, "length": 5.50, "peak_temp": 0.19}, "winter": {"start": 3.11, "peak": 0.01, "end": -3.11, "length": -6.22, "peak_temp": 0.20}},
+        {"station": "臺北", "period": "1971-2020", "summer": {"start": -4.58, "peak": -0.77, "end": 3.50, "length": 8.08, "peak_temp": 0.33}, "winter": {"start": 6.09, "peak": 0.08, "end": -6.10, "length": -12.20, "peak_temp": 0.38}},
+        {"station": "臺中", "period": "1921-2020", "summer": {"start": -2.73, "peak": 0.31, "end": 3.10, "length": 5.83, "peak_temp": 0.10}, "winter": {"start": 2.50, "peak": 0.02, "end": -2.42, "length": -4.92, "peak_temp": 0.19}},
+        {"station": "臺中", "period": "1971-2020", "summer": {"start": -5.45, "peak": -0.55, "end": 5.14, "length": 10.60, "peak_temp": 0.22}, "winter": {"start": 5.83, "peak": 0.74, "end": -4.52, "length": -10.35, "peak_temp": 0.41}},
+        {"station": "臺南", "period": "1921-2020", "summer": {"start": -5.60, "peak": 0.63, "end": 6.29, "length": 11.89, "peak_temp": 0.17}, "winter": {"start": 1.64, "peak": -0.10, "end": -1.79, "length": -3.42, "peak_temp": 0.14}},
+        {"station": "臺南", "period": "1971-2020", "summer": {"start": -4.15, "peak": 0.10, "end": 4.77, "length": 8.92, "peak_temp": 0.17}, "winter": {"start": 13.87, "peak": 0.63, "end": -2.51, "length": -6.28, "peak_temp": 0.28}},
+        {"station": "恆春", "period": "1921-2020", "summer": {"start": -4.42, "peak": 0.98, "end": 6.81, "length": 11.23, "peak_temp": 0.13}, "winter": {"start": 1.98, "peak": 0.15, "end": -1.53, "length": -3.51, "peak_temp": 0.09}},
+        {"station": "恆春", "period": "1971-2020", "summer": {"start": -6.70, "peak": -0.78, "end": 6.18, "length": 12.88, "peak_temp": 0.20}, "winter": {"start": 4.67, "peak": 0.91, "end": -2.72, "length": -7.38, "peak_temp": 0.22}},
+        {"station": "花蓮", "period": "1921-2020", "summer": {"start": -3.72, "peak": -0.04, "end": 3.62, "length": 7.34, "peak_temp": 0.17}, "winter": {"start": 2.51, "peak": 0.08, "end": -2.40, "length": -4.91, "peak_temp": 0.13}},
+        {"station": "花蓮", "period": "1971-2020", "summer": {"start": -3.19, "peak": -0.28, "end": 3.12, "length": 6.31, "peak_temp": 0.20}, "winter": {"start": 5.02, "peak": 1.08, "end": -3.06, "length": -8.09, "peak_temp": 0.25}},
+        {"station": "臺東", "period": "1921-2020", "summer": {"start": -5.06, "peak": 0.25, "end": 5.40, "length": 10.47, "peak_temp": 0.18}, "winter": {"start": 2.03, "peak": 0.07, "end": -1.90, "length": -3.92, "peak_temp": 0.10}},
+        {"station": "臺東", "period": "1971-2020", "summer": {"start": -4.64, "peak": -0.63, "end": 3.84, "length": 8.48, "peak_temp": 0.20}, "winter": {"start": 3.84, "peak": 0.87, "end": -2.35, "length": -6.19, "peak_temp": 0.19}}
+      ]
+    };
+
+    const COLORS = {
+      ocean: '#0F4C81',
+      oceanLight: '#3B82F6',
+      warm: '#C0392B',
+      warmLight: '#E07A5F',
+      teal: '#16A085',
+      slate: '#64748B',
+      ink: '#0F172A'
+    };
+
+    const state = {
+      period: '1971-2020',
+      view: 'length'
+    };
+
+    const shellEl = document.getElementById('appShell');
+    const vizEl = document.getElementById('vizPanel');
+    const subtitleEl = document.getElementById('subtitleText');
+    const badgeEl = document.getElementById('contextBadge');
+    const legendEl = document.getElementById('legendItems');
+    const tooltipEl = document.getElementById('tooltip');
+
+    function fmt(v) {
+      return `${v > 0 ? '+' : ''}${v.toFixed(2)}`;
+    }
+
+    function showTooltip(event, d) {
+      const taichungNote = (d.station === '臺中' && d.period === '1971-2020')
+        ? '<br/>※ 臺中 1971–2020 冬季長度原表誤漏負號，已依正文 p.147 校正為 -10.35。'
+        : '';
+      const taitungEndNote = (d.station === '臺東' && d.period === '1971-2020')
+        ? '（未達 5%）' : '';
+      tooltipEl.innerHTML = `
+        <div class="tt-title">${d.station}測站｜${d.period} 季節變遷趨勢</div>
+        <div class="tt-sec sum">夏季（每 10 年）</div>
+        <div class="tt-grid">
+          <span class="tt-k">起始 / 峰值 / 結束</span><span class="tt-v">${fmt(d.summer.start)} / ${fmt(d.summer.peak)} / ${fmt(d.summer.end)} 天</span>
+          <span class="tt-k">夏季長度變化</span><span class="tt-v">${fmt(d.summer.length)} 天/10年 ★</span>
+          <span class="tt-k">夏季峰值溫度</span><span class="tt-v">${fmt(d.summer.peak_temp)} °C/10年 ★</span>
+        </div>
+        <div class="tt-sec win">冬季（每 10 年）</div>
+        <div class="tt-grid">
+          <span class="tt-k">起始 / 峰值 / 結束</span><span class="tt-v">${fmt(d.winter.start)} / ${fmt(d.winter.peak)} / ${fmt(d.winter.end)} 天${taitungEndNote}</span>
+          <span class="tt-k">冬季長度變化</span><span class="tt-v">${fmt(d.winter.length)} 天/10年 ★</span>
+          <span class="tt-k">冬季峰值溫度</span><span class="tt-v">${fmt(d.winter.peak_temp)} °C/10年 ★</span>
+        </div>
+        <div class="tt-note">★ 兩期 6 站所有起迄日、長度與峰值溫度幾乎皆通過 5% 顯著性檢定（基準期 ${DATA.baseline}）。負值＝提早／減少，正值＝延後／增加。${taichungNote}</div>
+      `;
+      tooltipEl.style.opacity = '1';
+      moveTooltip(event);
+    }
+
+    function moveTooltip(event) {
+      const shellRect = shellEl.getBoundingClientRect();
+      const ttRect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - shellRect.left + 12;
+      let top = event.clientY - shellRect.top - 10;
+      if (left + ttRect.width > shellRect.width - 8) left = event.clientX - shellRect.left - ttRect.width - 12;
+      if (top + ttRect.height > shellRect.height - 8) top = shellRect.height - ttRect.height - 8;
+      if (top < 8) top = 8;
+      if (left < 8) left = 8;
+      tooltipEl.style.left = `${left}px`;
+      tooltipEl.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      tooltipEl.style.opacity = '0';
+    }
+
+    function render(animate = true) {
+      hideTooltip();
+      const rows = DATA.records.filter(r => r.period === state.period);
+      const is50 = state.period === '1971-2020';
+      badgeEl.textContent = `${state.period} · 基準 ${DATA.baseline}`;
+
+      if (state.view === 'length') {
+        subtitleEl.textContent = `${is50 ? '近 50 年（1971–2020）' : '百年（1921–2020）'}｜冬季縮短向左、夏季延長向右（單位：day/decade），右側徽章標示夏／冬峰值溫度上升（°C/10年）`;
+        legendEl.innerHTML = `
+          <span class="legend-item"><span class="swatch" style="background:${COLORS.ocean}"></span>冬季長度縮短（−day/10年）</span>
+          <span class="legend-item"><span class="swatch" style="background:${COLORS.warm}"></span>夏季長度延長（+day/10年）</span>
+          <span class="legend-item"><span class="swatch" style="background:#F1F5F9;border:1px solid #CBD5E1"></span>右側徽章：夏／冬峰值溫度上升（°C/10年，全數通過 5% 檢定）</span>
+        `;
+      } else {
+        subtitleEl.textContent = `${is50 ? '近 50 年（1971–2020）' : '百年（1921–2020）'}｜起迄日偏移拆解（負值＝提早、正值＝延後；單位：day/decade）`;
+        legendEl.innerHTML = `
+          <span class="legend-item"><span class="swatch" style="background:${COLORS.warm}"></span>夏季起始（提早 &lt; 0）</span>
+          <span class="legend-item"><span class="swatch" style="background:${COLORS.warmLight}"></span>夏季結束（延後 &gt; 0）</span>
+          <span class="legend-item"><span class="swatch" style="background:${COLORS.ocean}"></span>冬季起始（延後 &gt; 0）</span>
+          <span class="legend-item"><span class="swatch" style="background:#60A5FA"></span>冬季結束（提早 &lt; 0）</span>
+        `;
+      }
+
+      const rect = vizEl.getBoundingClientRect();
+      const width = Math.max(460, rect.width);
+      const height = Math.max(230, rect.height);
+      const margin = state.view === 'length'
+        ? { top: 32, right: 158, bottom: 34, left: 62 }
+        : { top: 32, right: 24, bottom: 34, left: 62 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+
+      const root = d3.select(vizEl);
+      let svg = root.select('svg');
+      const rebuild = svg.empty() || svg.attr('data-view') !== state.view || Math.abs(+svg.attr('data-w') - width) > 2 || Math.abs(+svg.attr('data-h') - height) > 2;
+
+      if (rebuild) {
+        root.selectAll('*').remove();
+        svg = root.append('svg')
+          .attr('data-view', state.view)
+          .attr('data-w', width)
+          .attr('data-h', height)
+          .attr('viewBox', `0 0 ${width} ${height}`)
+          .attr('preserveAspectRatio', 'xMidYMid meet');
+      }
+
+      const dur = animate ? 650 : 0;
+
+      if (state.view === 'length') {
+        renderLengthView(svg, rows, width, height, margin, innerW, innerH, rebuild, dur);
+      } else {
+        renderShiftView(svg, rows, width, height, margin, innerW, innerH, dur);
+      }
+    }
+
+    function renderLengthView(svg, rows, width, height, margin, innerW, innerH, rebuild, dur) {
+      const y = d3.scaleBand().domain(rows.map(d => d.station)).range([0, innerH]).padding(0.28);
+      const x = d3.scaleLinear().domain([-15.5, 15.5]).range([0, innerW]);
+
+      let g;
+      if (rebuild) {
+        g = svg.append('g').attr('class', 'main-g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+        g.append('g').attr('class', 'grid')
+          .call(d3.axisBottom(x).ticks(7).tickSize(innerH).tickFormat(''));
+
+        g.append('g').attr('class', 'axis')
+          .attr('transform', `translate(0,${innerH})`)
+          .call(d3.axisBottom(x).ticks(7).tickFormat(d => `${d > 0 ? '+' : ''}${d}`));
+
+        g.append('text')
+          .attr('x', innerW / 2)
+          .attr('y', innerH + 28)
+          .attr('text-anchor', 'middle')
+          .attr('font-size', 10.5)
+          .attr('fill', COLORS.slate)
+          .text('季節長度變化趨勢 (day / decade)');
+
+        // Central 0 axis
+        g.append('line')
+          .attr('x1', x(0)).attr('x2', x(0))
+          .attr('y1', -6).attr('y2', innerH)
+          .attr('stroke', '#334155')
+          .attr('stroke-width', 1.6);
+
+        g.append('text')
+          .attr('x', x(0) - 10).attr('y', -12)
+          .attr('text-anchor', 'end')
+          .attr('font-size', 11).attr('font-weight', 700)
+          .attr('fill', COLORS.ocean)
+          .text('← 冬季縮短 (−day/10年)');
+
+        g.append('text')
+          .attr('x', x(0) + 10).attr('y', -12)
+          .attr('text-anchor', 'start')
+          .attr('font-size', 11).attr('font-weight', 700)
+          .attr('fill', COLORS.warm)
+          .text('夏季延長 (+day/10年) →');
+
+        g.append('text')
+          .attr('x', innerW + 14).attr('y', -12)
+          .attr('font-size', 10.5).attr('font-weight', 700)
+          .attr('fill', COLORS.slate)
+          .text('峰值溫度上升 (°C/10年)');
+      } else {
+        g = svg.select('.main-g');
+      }
+
+      const bh = y.bandwidth();
+      const cy = bh / 2;
+
+      const rowG = g.selectAll('.season-row')
+        .data(rows, d => d.station)
+        .join(enter => {
+          const rg = enter.append('g')
+            .attr('class', 'season-row')
+            .attr('transform', d => `translate(0,${y(d.station)})`)
+            .style('cursor', 'pointer');
+
+          rg.append('rect')
+            .attr('class', 'row-hl')
+            .attr('x', -margin.left + 6)
+            .attr('y', -4)
+            .attr('width', width - 12)
+            .attr('height', bh + 8)
+            .attr('rx', 6)
+            .attr('fill', 'transparent');
+
+          rg.append('text')
+            .attr('x', -12).attr('y', cy + 4)
+            .attr('text-anchor', 'end')
+            .attr('font-size', 12.5).attr('font-weight', 700)
+            .attr('fill', COLORS.ink)
+            .text(d => d.station);
+
+          rg.append('rect').attr('class', 'win-bar')
+            .attr('x', x(0)).attr('y', 2).attr('width', 0).attr('height', Math.max(14, bh - 4))
+            .attr('rx', 4).attr('fill', COLORS.ocean).attr('fill-opacity', 0.88);
+
+          rg.append('rect').attr('class', 'sum-bar')
+            .attr('x', x(0)).attr('y', 2).attr('width', 0).attr('height', Math.max(14, bh - 4))
+            .attr('rx', 4).attr('fill', COLORS.warm).attr('fill-opacity', 0.88);
+
+          rg.append('text').attr('class', 'win-lbl')
+            .attr('y', cy + 4).attr('text-anchor', 'end')
+            .attr('font-size', 10.5).attr('font-weight', 700).attr('fill', COLORS.ocean)
+            .style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px');
+
+          rg.append('text').attr('class', 'sum-lbl')
+            .attr('y', cy + 4).attr('text-anchor', 'start')
+            .attr('font-size', 10.5).attr('font-weight', 700).attr('fill', COLORS.warm)
+            .style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px');
+
+          // Peak temp badges on right
+          const bg = rg.append('g').attr('class', 'peak-badges').attr('transform', `translate(${innerW + 14},${cy - 10})`);
+          bg.append('rect').attr('x', 0).attr('y', 0).attr('width', 66).attr('height', 20).attr('rx', 5)
+            .attr('fill', '#FDF2F1').attr('stroke', '#F5C6C2');
+          bg.append('text').attr('class', 'pk-sum').attr('x', 33).attr('y', 13.5).attr('text-anchor', 'middle')
+            .attr('font-size', 10).attr('font-weight', 700).attr('fill', COLORS.warm);
+
+          bg.append('rect').attr('x', 72).attr('y', 0).attr('width', 66).attr('height', 20).attr('rx', 5)
+            .attr('fill', '#EBF3FA').attr('stroke', '#CBE0F5');
+          bg.append('text').attr('class', 'pk-win').attr('x', 105).attr('y', 13.5).attr('text-anchor', 'middle')
+            .attr('font-size', 10).attr('font-weight', 700).attr('fill', COLORS.ocean);
+
+          return rg;
+        });
+
+      rowG
+        .on('mouseenter', function(event, d) {
+          d3.select(this).select('.row-hl').attr('fill', '#F1F5F9');
+          showTooltip(event, d);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', function() {
+          d3.select(this).select('.row-hl').attr('fill', 'transparent');
+          hideTooltip();
+        });
+
+      rowG.select('.win-bar')
+        .transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', d => x(d.winter.length))
+        .attr('width', d => Math.max(2, x(0) - x(d.winter.length)));
+
+      rowG.select('.sum-bar')
+        .transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', x(0))
+        .attr('width', d => Math.max(2, x(d.summer.length) - x(0)));
+
+      rowG.select('.win-lbl')
+        .transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', d => x(d.winter.length) - 6)
+        .text(d => `${d.winter.length.toFixed(2)}`);
+
+      rowG.select('.sum-lbl')
+        .transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', d => x(d.summer.length) + 6)
+        .text(d => `+${d.summer.length.toFixed(2)}`);
+
+      rowG.select('.pk-sum').text(d => `夏 +${d.summer.peak_temp.toFixed(2)}`);
+      rowG.select('.pk-win').text(d => `冬 +${d.winter.peak_temp.toFixed(2)}`);
+    }
+
+    function renderShiftView(svg, rows, width, height, margin, innerW, innerH, dur) {
+      svg.selectAll('*').remove();
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      const y = d3.scaleBand().domain(rows.map(d => d.station)).range([0, innerH]).padding(0.24);
+      const x = d3.scaleLinear().domain([-8.5, 16]).range([0, innerW]);
+
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(8).tickSize(innerH).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(8).tickFormat(d => `${d > 0 ? '+' : ''}${d}`));
+
+      g.append('text')
+        .attr('x', innerW / 2).attr('y', innerH + 28)
+        .attr('text-anchor', 'middle').attr('font-size', 10.5).attr('fill', COLORS.slate)
+        .text('起迄日期偏移趨勢 (day / decade；負值＝提早、正值＝延後)');
+
+      g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', -6).attr('y2', innerH)
+        .attr('stroke', '#334155').attr('stroke-width', 1.5);
+
+      g.append('text').attr('x', x(0) - 8).attr('y', -12).attr('text-anchor', 'end')
+        .attr('font-size', 10.5).attr('font-weight', 700).attr('fill', COLORS.muted)
+        .text('← 日期提早（夏始 / 冬末）');
+
+      g.append('text').attr('x', x(0) + 8).attr('y', -12).attr('text-anchor', 'start')
+        .attr('font-size', 10.5).attr('font-weight', 700).attr('fill', COLORS.muted)
+        .text('日期延後（夏末 / 冬始） →');
+
+      const bh = y.bandwidth();
+      const subH = Math.max(8, (bh - 4) / 2);
+
+      const rowG = g.selectAll('.shift-row')
+        .data(rows, d => d.station)
+        .join('g')
+        .attr('class', 'shift-row')
+        .attr('transform', d => `translate(0,${y(d.station)})`)
+        .style('cursor', 'pointer')
+        .on('mouseenter', function(event, d) {
+          d3.select(this).select('.row-hl').attr('fill', '#F1F5F9');
+          showTooltip(event, d);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', function() {
+          d3.select(this).select('.row-hl').attr('fill', 'transparent');
+          hideTooltip();
+        });
+
+      rowG.append('rect').attr('class', 'row-hl')
+        .attr('x', -margin.left + 6).attr('y', -3)
+        .attr('width', width - 12).attr('height', bh + 6)
+        .attr('rx', 5).attr('fill', 'transparent');
+
+      rowG.append('text')
+        .attr('x', -12).attr('y', bh / 2 + 4)
+        .attr('text-anchor', 'end').attr('font-size', 12).attr('font-weight', 700)
+        .attr('fill', COLORS.ink).text(d => d.station);
+
+      // Top lane: Summer start (<0) and Summer end (>0)
+      const sumStart = rowG.append('rect').attr('y', 1).attr('height', subH).attr('rx', 3).attr('fill', COLORS.warm);
+      const sumEnd = rowG.append('rect').attr('y', 1).attr('height', subH).attr('rx', 3).attr('fill', COLORS.warmLight);
+
+      // Bottom lane: Winter end (<0) and Winter start (>0)
+      const winEnd = rowG.append('rect').attr('y', subH + 3).attr('height', subH).attr('rx', 3).attr('fill', '#60A5FA');
+      const winStart = rowG.append('rect').attr('y', subH + 3).attr('height', subH).attr('rx', 3).attr('fill', COLORS.ocean);
+
+      sumStart.attr('x', x(0)).attr('width', 0).transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', d => x(d.summer.start)).attr('width', d => Math.max(2, x(0) - x(d.summer.start)));
+      sumEnd.attr('x', x(0)).attr('width', 0).transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', x(0)).attr('width', d => Math.max(2, x(d.summer.end) - x(0)));
+      winEnd.attr('x', x(0)).attr('width', 0).transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', d => x(d.winter.end)).attr('width', d => Math.max(2, x(0) - x(d.winter.end)));
+      winStart.attr('x', x(0)).attr('width', 0).transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x', x(0)).attr('width', d => Math.max(2, x(d.winter.start) - x(0)));
+
+      // Crisp micro-labels
+      rowG.append('text').attr('x', d => x(d.summer.start) - 4).attr('y', subH - 1).attr('text-anchor', 'end')
+        .attr('font-size', 9.5).attr('font-weight', 700).attr('fill', COLORS.warm)
+        .text(d => `夏始 ${d.summer.start.toFixed(2)}`);
+      rowG.append('text').attr('x', d => x(d.summer.end) + 4).attr('y', subH - 1).attr('text-anchor', 'start')
+        .attr('font-size', 9.5).attr('font-weight', 700).attr('fill', COLORS.warmLight)
+        .text(d => `夏末 +${d.summer.end.toFixed(2)}`);
+      rowG.append('text').attr('x', d => x(d.winter.end) - 4).attr('y', subH * 2 + 2).attr('text-anchor', 'end')
+        .attr('font-size', 9.5).attr('font-weight', 700).attr('fill', '#2563EB')
+        .text(d => `冬末 ${d.winter.end.toFixed(2)}`);
+      rowG.append('text').attr('x', d => x(d.winter.start) + 4).attr('y', subH * 2 + 2).attr('text-anchor', 'start')
+        .attr('font-size', 9.5).attr('font-weight', 700).attr('fill', COLORS.ocean)
+        .text(d => `冬始 +${d.winter.start.toFixed(2)}`);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.period === btn.dataset.period) return;
+        state.period = btn.dataset.period;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.period === state.period;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        render(true);
+      });
+    });
+
+    document.querySelectorAll('.seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.view === btn.dataset.view) return;
+        state.view = btn.dataset.view;
+        document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+        render(true);
+      });
+    });
+
+    let resizeRaf = null;
+    const ro = new ResizeObserver(() => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => render(false));
+    });
+    ro.observe(vizEl);
+
+    render(true);
+  </script>
+</body>
+</html>

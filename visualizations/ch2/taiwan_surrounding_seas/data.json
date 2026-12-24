@@ -1,0 +1,33 @@
+{
+  "taiwan_strait_stages": [
+    {"period": "1870–1920", "start": 1870, "end": 1920, "rate": -0.15, "label": "緩慢降溫", "note": "長期波動期（Lee et al., 2021 圖 2.5.1）"},
+    {"period": "1920–1945", "start": 1920, "end": 1945, "rate": 0.40, "label": "顯著增溫", "note": "20 世紀前半段增溫（Lee et al., 2021 圖 2.5.1）"},
+    {"period": "1945–1972", "start": 1945, "end": 1972, "rate": -0.15, "label": "微幅降溫", "note": "戰後中期降溫段（Lee et al., 2021 圖 2.5.1）"},
+    {"period": "1972–1998", "start": 1972, "end": 1998, "rate": 0.61, "label": "快速增溫", "note": "伴隨強聖嬰事件與冬季海洋鋒面推移（Lee et al., 2021）"},
+    {"period": "1998–2012", "start": 1998, "end": 2012, "rate": -0.52, "label": "暖化停滯（Hiatus）", "note": "與全球暖化停滯時期重疊（Lee et al., 2021）"},
+    {"period": "2012–2018", "start": 2012, "end": 2018, "rate": 0.63, "label": "再度加速增溫", "note": "2012 年後停滯現象被快速增溫取代，冬季最顯著（Lee et al., 2021）"}
+  ],
+  "regional_sst": [
+    {"region": "臺灣海峽（長期）", "period": "1957–2016", "rate_per_decade": 0.23, "err": null, "source": "詹森等人 (2018)", "note": "60 年累積增溫約 1.4°C，冬春季最顯著"},
+    {"region": "東海", "period": "1982–2011", "rate_per_decade": 0.21, "err": 0.08, "source": "Wang et al. (2019)", "note": "NOAA OISST，長江口附近增溫最快，冬季較明顯"},
+    {"region": "南海（停滯前）", "period": "1970–1998", "rate_per_decade": 0.15, "err": null, "source": "Jiang et al. (2021)", "note": "每年約 0.015°C；1999 年後因冬季季風增強而停滯"},
+    {"region": "全球海溫平均", "period": "1981–2018", "rate_per_decade": 0.09, "err": null, "source": "Bulgin et al. (2020)", "note": "全球平均參考基準"}
+  ],
+  "regional_sea_level": [
+    {"region": "臺灣沿海平均（潮位/衛星）", "period": "1993–2015", "rate_mm_yr": 2.2, "err": 0.3, "source": "Lan et al. (2017)", "note": "受 2013 年後 ENSO 與 PDO 影響短期略低於全球"},
+    {"region": "東海與黑潮", "period": "1993–2010", "rate_mm_yr": 2.5, "err": 0.4, "source": "Xu et al. (2015)", "note": "期間累計上升 45.0 mm，黑潮主軸東側高於西側"},
+    {"region": "西北太平洋邊緣（中位估計）", "period": "2013–2019", "rate_mm_yr": 2.99, "range": [2.55, 3.42], "source": "Yuan et al. (2021)", "note": "整體約 2.55–3.42 mm/yr，大陸沿岸最高可達 6 mm/yr"},
+    {"region": "南海", "period": "1993–2016", "rate_mm_yr": 4.42, "err": 0.25, "source": "Fu et al. (2019)", "note": "4–9 月升幅較大，與 SOI/PDO 高度相關"},
+    {"region": "全球平均", "period": "1993–2012", "rate_mm_yr": 3.2, "err": 0.1, "source": "Cazenave & Cozannet (2014)", "note": "全球平均參考基準"}
+  ],
+  "acidification": {
+    "taiwan_region": "21°N–27°N, 118°E–124°E",
+    "period": "1993–2020",
+    "taiwan_rate_ph_yr": -0.0017,
+    "global_rate_range_ph_yr": [-0.0018, -0.0016],
+    "source_obs": "CMEMS Global Ocean Biogeochemistry Hindcast (GLOBAL_MULTIYEAR_BGC_001_029)",
+    "projection_omega_lt_1_years": [60, 350],
+    "projection_source": "Luo & Boudreau (2016)",
+    "projection_note": "未來推估：南海、東海、日本海等邊緣海域碳酸鈣飽和度 Ω 可能在未來 60–350 年降至 1 以下"
+  }
+}

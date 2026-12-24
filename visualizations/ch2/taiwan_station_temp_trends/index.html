@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺灣 6 個百年測站氣溫趨勢與日夜溫差縮小（1973–2022）</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --warm-soft: #FDF2F1;
+      --teal: #16A085;
+      --purple: #6D28D9;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 560px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ocean);
+      line-height: 1.25;
+    }
+
+    .title-group .subtitle {
+      margin: 3px 0 0;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .badge-pill {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ocean);
+      background: var(--ocean-soft);
+      border: 1px solid #CBE0F5;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+
+    .seg-group {
+      display: inline-flex;
+      background: #E2E8F0;
+      padding: 2px;
+      border-radius: 7px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: var(--ocean);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+
+    .viz-panel {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      position: relative;
+      background: #FFFFFF;
+    }
+
+    .viz-panel svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .legend-footer {
+      flex-shrink: 0;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10.5px;
+      color: var(--slate);
+    }
+
+    .legend-items {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .swatch-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .swatch-hollow {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 1.8px dashed var(--slate);
+      display: inline-block;
+    }
+
+    .swatch-diamond {
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      display: inline-block;
+    }
+
+    .swatch-box {
+      width: 11px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .swatch-box-hollow {
+      width: 11px;
+      height: 9px;
+      border-radius: 2px;
+      background: #FFFFFF;
+      border: 1.5px dashed var(--ocean);
+      display: inline-block;
+    }
+
+    .source-note {
+      text-align: right;
+      font-size: 10px;
+      color: var(--slate);
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      background: rgba(15, 23, 42, 0.95);
+      color: #F8FAFC;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.45;
+      max-width: 270px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24);
+      transition: opacity 0.1s ease;
+      z-index: 25;
+    }
+
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 2px 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #7DD3FC; font-weight: 700; text-align: right; }
+    .tooltip .tt-v.warm { color: #FCA5A5; }
+    .tooltip .tt-meta {
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+      color: #CBD5E1;
+      font-size: 10px;
+    }
+
+    .axis text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 6px; }
+      .seg-btn { font-size: 10px; padding: 3px 6px; }
+      .title-group h1 { font-size: 14.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>臺灣 6 個百年測站氣溫趨勢與日夜溫差縮小（1973–2022）</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill" id="contextBadge">基準期 1961–1990</span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="圖表模式切換">
+        <button class="tab-btn active" data-mode="dumbbell" role="tab" aria-selected="true">最高溫 vs. 最低溫啞鈴圖</button>
+        <button class="tab-btn" data-mode="dtr" role="tab" aria-selected="false">日夜溫差發散長條</button>
+      </div>
+      <div class="ctrl-group">
+        <div class="seg-group" role="group" aria-label="觀測期間切換">
+          <button class="seg-btn active" data-period="1993-2022">近 30 年 (1993–2022)</button>
+          <button class="seg-btn" data-period="1973-2022">近 50 年 (1973–2022)</button>
+        </div>
+        <div class="seg-group" role="group" aria-label="季節切換">
+          <button class="seg-btn active" data-season="annual">全年</button>
+          <button class="seg-btn" data-season="summer">夏半年</button>
+          <button class="seg-btn" data-season="winter">冬半年</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="viz-panel" id="vizPanel"></div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">資料來源：國家氣候變遷科學報告 2024 第二章表 2.2.1–2.2.4（中央氣象署，基準期 1961–1990，p.143–144）</div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    const DATA = {
+      "baseline": "1961–1990",
+      "national_6station_summary": {
+        "long_term_1900_2022": {"annual": 0.15, "summer": 0.15, "winter": 0.15},
+        "recent_50yr_1973_2022": {"annual": 0.25, "summer": 0.23, "winter": 0.29},
+        "recent_30yr_1993_2022": {"annual": 0.27, "summer": 0.32, "winter": 0.21, "winter_sig": false}
+      },
+      "records": [
+        {"station": "臺北", "period": "1993-2022", "mean": {"annual": [0.44, true], "summer": [0.46, true], "winter": [0.37, true]}, "tmax": {"annual": [0.55, true], "summer": [0.55, true], "winter": [0.41, true]}, "tmin": {"annual": [0.43, true], "summer": [0.49, true], "winter": [0.37, true]}, "dtr": {"annual": [0.12, true], "summer": [0.04, false], "winter": [0.09, false]}},
+        {"station": "臺北", "period": "1973-2022", "mean": {"annual": [0.35, true], "summer": [0.32, true], "winter": [0.40, true]}, "tmax": {"annual": [0.32, true], "summer": [0.32, true], "winter": [0.38, true]}, "tmin": {"annual": [0.40, true], "summer": [0.38, true], "winter": [0.44, true]}, "dtr": {"annual": [0.02, false], "summer": [-0.02, false], "winter": [-0.05, false]}},
+        {"station": "臺中", "period": "1993-2022", "mean": {"annual": [0.30, true], "summer": [0.32, true], "winter": [0.28, false]}, "tmax": {"annual": [0.23, true], "summer": [0.30, true], "winter": [0.23, false]}, "tmin": {"annual": [0.36, true], "summer": [0.40, true], "winter": [0.32, true]}, "dtr": {"annual": [-0.09, false], "summer": [-0.08, false], "winter": [-0.11, false]}},
+        {"station": "臺中", "period": "1973-2022", "mean": {"annual": [0.34, true], "summer": [0.28, true], "winter": [0.43, true]}, "tmax": {"annual": [0.20, true], "summer": [0.18, true], "winter": [0.30, true]}, "tmin": {"annual": [0.42, true], "summer": [0.35, true], "winter": [0.53, true]}, "dtr": {"annual": [-0.20, true], "summer": [-0.16, true], "winter": [-0.23, true]}},
+        {"station": "臺南", "period": "1993-2022", "mean": {"annual": [0.21, true], "summer": [0.23, true], "winter": [0.12, false]}, "tmax": {"annual": [-0.05, false], "summer": [-0.04, false], "winter": [-0.12, false]}, "tmin": {"annual": [0.37, true], "summer": [0.37, true], "winter": [0.30, true]}, "dtr": {"annual": [-0.40, true], "summer": [-0.38, true], "winter": [-0.38, true]}},
+        {"station": "臺南", "period": "1973-2022", "mean": {"annual": [0.23, true], "summer": [0.20, true], "winter": [0.28, true]}, "tmax": {"annual": [0.01, false], "summer": [0.03, false], "winter": [-0.02, false]}, "tmin": {"annual": [0.38, true], "summer": [0.34, true], "winter": [0.46, true]}, "dtr": {"annual": [-0.36, true], "summer": [-0.28, true], "winter": [-0.41, true]}},
+        {"station": "恆春", "period": "1993-2022", "mean": {"annual": [0.31, true], "summer": [0.33, true], "winter": [0.26, true]}, "tmax": {"annual": [0.11, false], "summer": [0.20, true], "winter": [0.02, false]}, "tmin": {"annual": [0.40, true], "summer": [0.45, true], "winter": [0.36, true]}, "dtr": {"annual": [-0.21, true], "summer": [-0.19, true], "winter": [-0.32, true]}},
+        {"station": "恆春", "period": "1973-2022", "mean": {"annual": [0.21, true], "summer": [0.19, true], "winter": [0.24, true]}, "tmax": {"annual": [0.11, true], "summer": [0.11, true], "winter": [0.09, false]}, "tmin": {"annual": [0.32, true], "summer": [0.30, true], "winter": [0.38, true]}, "dtr": {"annual": [-0.20, true], "summer": [-0.16, true], "winter": [-0.27, true]}},
+        {"station": "花蓮", "period": "1993-2022", "mean": {"annual": [0.21, true], "summer": [0.27, true], "winter": [0.12, false]}, "tmax": {"annual": [0.08, false], "summer": [0.18, true], "winter": [-0.01, false]}, "tmin": {"annual": [0.30, true], "summer": [0.36, true], "winter": [0.19, false]}, "dtr": {"annual": [-0.18, true], "summer": [-0.19, true], "winter": [-0.22, true]}},
+        {"station": "花蓮", "period": "1973-2022", "mean": {"annual": [0.20, true], "summer": [0.20, true], "winter": [0.22, true]}, "tmax": {"annual": [0.20, true], "summer": [0.22, true], "winter": [0.19, true]}, "tmin": {"annual": [0.24, true], "summer": [0.23, true], "winter": [0.28, true]}, "dtr": {"annual": [-0.04, false], "summer": [-0.01, false], "winter": [-0.07, false]}},
+        {"station": "臺東", "period": "1993-2022", "mean": {"annual": [0.23, true], "summer": [0.30, true], "winter": [0.10, false]}, "tmax": {"annual": [0.11, false], "summer": [0.16, true], "winter": [-0.02, false]}, "tmin": {"annual": [0.30, true], "summer": [0.37, true], "winter": [0.15, false]}, "dtr": {"annual": [-0.18, true], "summer": [-0.16, true], "winter": [-0.25, true]}},
+        {"station": "臺東", "period": "1973-2022", "mean": {"annual": [0.20, true], "summer": [0.22, true], "winter": [0.21, true]}, "tmax": {"annual": [0.17, true], "summer": [0.19, true], "winter": [0.18, true]}, "tmin": {"annual": [0.26, true], "summer": [0.27, true], "winter": [0.26, true]}, "dtr": {"annual": [-0.07, true], "summer": [-0.06, false], "winter": [-0.10, true]}}
+      ]
+    };
+
+    const COLORS = {
+      ocean: '#0F4C81',
+      warm: '#C0392B',
+      teal: '#16A085',
+      purple: '#6D28D9',
+      slate: '#64748B',
+      ink: '#0F172A'
+    };
+
+    const SEASON_LABELS = {
+      annual: '全年',
+      summer: '夏半年（5–10 月）',
+      winter: '冬半年（11–4 月）'
+    };
+
+    const state = {
+      mode: 'dumbbell',
+      period: '1993-2022',
+      season: 'annual'
+    };
+
+    const shellEl = document.getElementById('appShell');
+    const vizEl = document.getElementById('vizPanel');
+    const subtitleEl = document.getElementById('subtitleText');
+    const badgeEl = document.getElementById('contextBadge');
+    const legendEl = document.getElementById('legendItems');
+    const tooltipEl = document.getElementById('tooltip');
+
+    function fmt(v) {
+      return `${v > 0 ? '+' : ''}${v.toFixed(2)}`;
+    }
+
+    function sigText(sig) {
+      return sig ? '顯著（通過 5% 檢定）' : '未達 5% 顯著性';
+    }
+
+    function showTooltip(event, d) {
+      const s = state.season;
+      const [mV, mS] = d.mean[s];
+      const [txV, txS] = d.tmax[s];
+      const [tnV, tnS] = d.tmin[s];
+      const [drV, drS] = d.dtr[s];
+      tooltipEl.innerHTML = `
+        <div class="tt-title">${d.station}測站｜${d.period}｜${SEASON_LABELS[s]}</div>
+        <div class="tt-grid">
+          <span class="tt-k">平均溫趨勢</span><span class="tt-v">${fmt(mV)} °C/10年 ${mS ? '★' : '(未顯著)'}</span>
+          <span class="tt-k">日最高溫趨勢</span><span class="tt-v warm">${fmt(txV)} °C/10年 ${txS ? '★' : '(未顯著)'}</span>
+          <span class="tt-k">日最低溫趨勢</span><span class="tt-v">${fmt(tnV)} °C/10年 ${tnS ? '★' : '(未顯著)'}</span>
+          <span class="tt-k">日夜溫差趨勢</span><span class="tt-v">${fmt(drV)} °C/10年 ${drS ? '★' : '(未顯著)'}</span>
+        </div>
+        <div class="tt-meta">★ 表通過 5% Mann-Kendall 統計顯著性檢定；基準期 ${DATA.baseline}。${tnV > txV ? '最低溫升幅高於最高溫，導致日夜溫差縮小。' : '最高溫升幅高於最低溫。'}</div>
+      `;
+      tooltipEl.style.opacity = '1';
+      moveTooltip(event);
+    }
+
+    function moveTooltip(event) {
+      const shellRect = shellEl.getBoundingClientRect();
+      const ttRect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - shellRect.left + 12;
+      let top = event.clientY - shellRect.top - 10;
+      if (left + ttRect.width > shellRect.width - 8) left = event.clientX - shellRect.left - ttRect.width - 12;
+      if (top + ttRect.height > shellRect.height - 8) top = shellRect.height - ttRect.height - 8;
+      if (top < 8) top = 8;
+      if (left < 8) left = 8;
+      tooltipEl.style.left = `${left}px`;
+      tooltipEl.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      tooltipEl.style.opacity = '0';
+    }
+
+    function getNationalRef() {
+      const key = state.period === '1993-2022' ? 'recent_30yr_1993_2022' : 'recent_50yr_1973_2022';
+      const obj = DATA.national_6station_summary[key];
+      const val = obj[state.season];
+      const isSig = !(key === 'recent_30yr_1993_2022' && state.season === 'winter' && obj.winter_sig === false);
+      return { val, isSig };
+    }
+
+    function render(animate = true) {
+      hideTooltip();
+      const rows = DATA.records.filter(r => r.period === state.period);
+      const season = state.season;
+      const nat = getNationalRef();
+
+      const periodLabel = state.period === '1993-2022' ? '近 30 年（1993–2022）' : '近 50 年（1973–2022）';
+      badgeEl.textContent = `${state.period} · 基準 ${DATA.baseline}`;
+
+      if (state.mode === 'dumbbell') {
+        subtitleEl.textContent = `${periodLabel} ${SEASON_LABELS[season]}｜最低溫升幅高於最高溫時，連線以深青標示「日夜溫差縮小」（單位：°C/10年）`;
+        legendEl.innerHTML = `
+          <span class="legend-item"><span class="swatch-dot" style="background:${COLORS.warm}"></span>日最高溫</span>
+          <span class="legend-item"><span class="swatch-dot" style="background:${COLORS.ocean}"></span>日最低溫</span>
+          <span class="legend-item"><span class="swatch-diamond" style="background:${COLORS.purple}"></span>平均溫</span>
+          <span class="legend-item"><span class="swatch-dot" style="background:${COLORS.slate}"></span>實心＝通過 5% 檢定</span>
+          <span class="legend-item"><span class="swatch-hollow"></span>空心虛線＝未通過 5% 檢定</span>
+        `;
+      } else {
+        subtitleEl.textContent = `${periodLabel} ${SEASON_LABELS[season]}｜日夜溫差趨勢（負值向左＝溫差縮小，正值向右＝擴大；°C/10年）`;
+        legendEl.innerHTML = `
+          <span class="legend-item"><span class="swatch-box" style="background:${COLORS.ocean}"></span>溫差縮小（通過 5% 檢定）</span>
+          <span class="legend-item"><span class="swatch-box" style="background:${COLORS.warm}"></span>溫差擴大（通過 5% 檢定）</span>
+          <span class="legend-item"><span class="swatch-box-hollow"></span>空心虛線框＝未達 5% 顯著性</span>
+        `;
+      }
+
+      const rect = vizEl.getBoundingClientRect();
+      const width = Math.max(460, rect.width);
+      const height = Math.max(240, rect.height);
+      const margin = { top: 34, right: 112, bottom: 36, left: 66 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+
+      const root = d3.select(vizEl);
+      root.selectAll('*').remove();
+
+      const svg = root.append('svg')
+        .attr('viewBox', `0 0 ${width} ${height}`)
+        .attr('preserveAspectRatio', 'xMidYMid meet');
+
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      const y = d3.scaleBand()
+        .domain(rows.map(d => d.station))
+        .range([0, innerH])
+        .padding(0.28);
+
+      const xDomain = state.mode === 'dumbbell' ? [-0.18, 0.62] : [-0.56, 0.24];
+      const x = d3.scaleLinear().domain(xDomain).range([0, innerW]);
+
+      // Vertical grid
+      g.append('g')
+        .attr('class', 'grid')
+        .call(d3.axisBottom(x).ticks(7).tickSize(innerH).tickFormat(''));
+
+      // X axis
+      g.append('g')
+        .attr('class', 'axis')
+        .attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(x).ticks(7).tickFormat(d => `${d > 0 ? '+' : ''}${d.toFixed(1)}`));
+
+      g.append('text')
+        .attr('x', innerW / 2)
+        .attr('y', innerH + 30)
+        .attr('text-anchor', 'middle')
+        .attr('font-size', 11)
+        .attr('fill', COLORS.slate)
+        .text(state.mode === 'dumbbell' ? '氣溫線性變化趨勢 (°C / 10年)' : '日夜溫差線性變化趨勢 (°C / 10年)');
+
+      // Zero baseline
+      g.append('line')
+        .attr('x1', x(0))
+        .attr('x2', x(0))
+        .attr('y1', -6)
+        .attr('y2', innerH)
+        .attr('stroke', '#334155')
+        .attr('stroke-width', 1.4);
+
+      if (state.mode === 'dumbbell') {
+        // National 6-station average reference line
+        g.append('line')
+          .attr('x1', x(nat.val))
+          .attr('x2', x(nat.val))
+          .attr('y1', -8)
+          .attr('y2', innerH)
+          .attr('stroke', COLORS.purple)
+          .attr('stroke-width', 1.4)
+          .attr('stroke-dasharray', '4,3');
+
+        g.append('text')
+          .attr('x', x(nat.val))
+          .attr('y', -13)
+          .attr('text-anchor', 'middle')
+          .attr('font-size', 10.5)
+          .attr('font-weight', 700)
+          .attr('fill', COLORS.purple)
+          .text(`6 站平均氣溫趨勢：${fmt(nat.val)} °C/10年${nat.isSig ? '' : ' (未顯著)'}`);
+
+        // Column header for right DTR summary
+        g.append('text')
+          .attr('x', innerW + 10)
+          .attr('y', -13)
+          .attr('font-size', 10.5)
+          .attr('font-weight', 700)
+          .attr('fill', COLORS.slate)
+          .text('日夜溫差趨勢');
+      } else {
+        g.append('text')
+          .attr('x', x(0) - 8)
+          .attr('y', -12)
+          .attr('text-anchor', 'end')
+          .attr('font-size', 10.5)
+          .attr('font-weight', 700)
+          .attr('fill', COLORS.ocean)
+          .text('← 溫差縮小（夜間增溫較快）');
+
+        g.append('text')
+          .attr('x', x(0) + 8)
+          .attr('y', -12)
+          .attr('text-anchor', 'start')
+          .attr('font-size', 10.5)
+          .attr('font-weight', 700)
+          .attr('fill', COLORS.warm)
+          .text('溫差擴大 →');
+      }
+
+      const rowG = g.selectAll('.st-row')
+        .data(rows, d => d.station)
+        .join('g')
+        .attr('class', 'st-row')
+        .attr('transform', d => `translate(0,${y(d.station)})`)
+        .style('cursor', 'pointer')
+        .on('mouseenter', function(event, d) {
+          d3.select(this).select('.row-hl').attr('fill', '#F1F5F9');
+          showTooltip(event, d);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', function() {
+          d3.select(this).select('.row-hl').attr('fill', 'transparent');
+          hideTooltip();
+        });
+
+      const bh = y.bandwidth();
+      const cy = bh / 2;
+
+      rowG.append('rect')
+        .attr('class', 'row-hl')
+        .attr('x', -margin.left + 6)
+        .attr('y', -4)
+        .attr('width', width - 12)
+        .attr('height', bh + 8)
+        .attr('rx', 6)
+        .attr('fill', 'transparent');
+
+      // Subtle guide track
+      if (state.mode === 'dumbbell') {
+        rowG.append('line')
+          .attr('x1', 0)
+          .attr('x2', innerW)
+          .attr('y1', cy)
+          .attr('y2', cy)
+          .attr('stroke', '#F1F5F9')
+          .attr('stroke-width', 6)
+          .attr('stroke-linecap', 'round');
+      }
+
+      // Station label
+      rowG.append('text')
+        .attr('x', -12)
+        .attr('y', cy + 4)
+        .attr('text-anchor', 'end')
+        .attr('font-size', 12.5)
+        .attr('font-weight', 700)
+        .attr('fill', COLORS.ink)
+        .text(d => d.station);
+
+      if (state.mode === 'dumbbell') {
+        // Connecting line between tmax and tmin
+        const connectors = rowG.append('line')
+          .attr('y1', cy)
+          .attr('y2', cy)
+          .attr('stroke', d => d.tmin[season][0] > d.tmax[season][0] ? COLORS.teal : '#D97706')
+          .attr('stroke-width', 4)
+          .attr('stroke-linecap', 'round')
+          .attr('opacity', 0.55);
+
+        if (animate) {
+          connectors
+            .attr('x1', d => x(d.mean[season][0]))
+            .attr('x2', d => x(d.mean[season][0]))
+            .transition().duration(500).ease(d3.easeCubicOut)
+            .attr('x1', d => x(Math.min(d.tmax[season][0], d.tmin[season][0])))
+            .attr('x2', d => x(Math.max(d.tmax[season][0], d.tmin[season][0])));
+        } else {
+          connectors
+            .attr('x1', d => x(Math.min(d.tmax[season][0], d.tmin[season][0])))
+            .attr('x2', d => x(Math.max(d.tmax[season][0], d.tmin[season][0])));
+        }
+
+        // Mean temperature diamond (purple)
+        const meanMarks = rowG.append('path')
+          .attr('d', d3.symbol().type(d3.symbolDiamond).size(78))
+          .attr('fill', d => d.mean[season][1] ? COLORS.purple : '#FFFFFF')
+          .attr('stroke', COLORS.purple)
+          .attr('stroke-width', 2)
+          .attr('stroke-dasharray', d => d.mean[season][1] ? null : '2.5,2');
+
+        // Tmax dot (warm red)
+        const tmaxDots = rowG.append('circle')
+          .attr('cy', cy)
+          .attr('r', 6.5)
+          .attr('fill', d => d.tmax[season][1] ? COLORS.warm : '#FFFFFF')
+          .attr('stroke', COLORS.warm)
+          .attr('stroke-width', 2.2)
+          .attr('stroke-dasharray', d => d.tmax[season][1] ? null : '3,2');
+
+        // Tmin dot (deep ocean blue)
+        const tminDots = rowG.append('circle')
+          .attr('cy', cy)
+          .attr('r', 6.5)
+          .attr('fill', d => d.tmin[season][1] ? COLORS.ocean : '#FFFFFF')
+          .attr('stroke', COLORS.ocean)
+          .attr('stroke-width', 2.2)
+          .attr('stroke-dasharray', d => d.tmin[season][1] ? null : '3,2');
+
+        if (animate) {
+          meanMarks.attr('transform', `translate(${x(0)},${cy})`)
+            .transition().duration(500).ease(d3.easeCubicOut)
+            .attr('transform', d => `translate(${x(d.mean[season][0])},${cy})`);
+          tmaxDots.attr('cx', x(0)).transition().duration(500).ease(d3.easeCubicOut).attr('cx', d => x(d.tmax[season][0]));
+          tminDots.attr('cx', x(0)).transition().duration(500).ease(d3.easeCubicOut).attr('cx', d => x(d.tmin[season][0]));
+        } else {
+          meanMarks.attr('transform', d => `translate(${x(d.mean[season][0])},${cy})`);
+          tmaxDots.attr('cx', d => x(d.tmax[season][0]));
+          tminDots.attr('cx', d => x(d.tmin[season][0]));
+        }
+
+        // Endpoint value labels above dots when well separated
+        rowG.each(function(d) {
+          const rg = d3.select(this);
+          const tx = d.tmax[season][0];
+          const tn = d.tmin[season][0];
+          const pxTx = x(tx);
+          const pxTn = x(tn);
+          const separated = Math.abs(pxTx - pxTn) > 26;
+
+          rg.append('text')
+            .attr('x', pxTx)
+            .attr('y', separated ? cy - 11 : cy - 12)
+            .attr('text-anchor', 'middle')
+            .attr('font-size', 10)
+            .attr('font-weight', 700)
+            .attr('fill', COLORS.warm)
+            .style('paint-order', 'stroke')
+            .style('stroke', '#FFFFFF')
+            .style('stroke-width', '3px')
+            .text(fmt(tx));
+
+          rg.append('text')
+            .attr('x', pxTn)
+            .attr('y', separated ? cy - 11 : cy + 19)
+            .attr('text-anchor', 'middle')
+            .attr('font-size', 10)
+            .attr('font-weight', 700)
+            .attr('fill', COLORS.ocean)
+            .style('paint-order', 'stroke')
+            .style('stroke', '#FFFFFF')
+            .style('stroke-width', '3px')
+            .text(fmt(tn));
+        });
+
+        // Right-hand DTR readout pill
+        rowG.append('text')
+          .attr('x', innerW + 10)
+          .attr('y', cy + 4)
+          .attr('font-size', 11)
+          .attr('font-weight', d => d.dtr[season][1] ? 700 : 500)
+          .attr('fill', d => d.dtr[season][0] < 0 ? COLORS.ocean : COLORS.warm)
+          .text(d => `${fmt(d.dtr[season][0])}${d.dtr[season][1] ? ' ★' : ''}`);
+      } else {
+        // Diverging DTR bars
+        const bars = rowG.append('rect')
+          .attr('y', 2)
+          .attr('height', Math.max(14, bh - 4))
+          .attr('rx', 4)
+          .attr('fill', d => {
+            const [val, sig] = d.dtr[season];
+            if (!sig) return val < 0 ? 'rgba(15, 76, 129, 0.12)' : 'rgba(192, 57, 43, 0.12)';
+            return val < 0 ? COLORS.ocean : COLORS.warm;
+          })
+          .attr('stroke', d => d.dtr[season][0] < 0 ? COLORS.ocean : COLORS.warm)
+          .attr('stroke-width', d => d.dtr[season][1] ? 0 : 1.8)
+          .attr('stroke-dasharray', d => d.dtr[season][1] ? null : '4,3');
+
+        if (animate) {
+          bars.attr('x', x(0)).attr('width', 0)
+            .transition().duration(520).ease(d3.easeCubicOut)
+            .attr('x', d => d.dtr[season][0] < 0 ? x(d.dtr[season][0]) : x(0))
+            .attr('width', d => Math.max(2, Math.abs(x(d.dtr[season][0]) - x(0))));
+        } else {
+          bars
+            .attr('x', d => d.dtr[season][0] < 0 ? x(d.dtr[season][0]) : x(0))
+            .attr('width', d => Math.max(2, Math.abs(x(d.dtr[season][0]) - x(0))));
+        }
+
+        rowG.append('text')
+          .attr('x', d => {
+            const v = d.dtr[season][0];
+            return v < 0 ? x(v) - 7 : x(v) + 7;
+          })
+          .attr('y', cy + 4)
+          .attr('text-anchor', d => d.dtr[season][0] < 0 ? 'end' : 'start')
+          .attr('font-size', 11)
+          .attr('font-weight', d => d.dtr[season][1] ? 700 : 600)
+          .attr('fill', d => d.dtr[season][0] < 0 ? COLORS.ocean : COLORS.warm)
+          .style('paint-order', 'stroke')
+          .style('stroke', '#FFFFFF')
+          .style('stroke-width', '3px')
+          .text(d => `${fmt(d.dtr[season][0])}${d.dtr[season][1] ? ' ★' : ''}`);
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.mode === btn.dataset.mode) return;
+        state.mode = btn.dataset.mode;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.mode === state.mode;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        render(true);
+      });
+    });
+
+    document.querySelectorAll('[data-period]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.period === btn.dataset.period) return;
+        state.period = btn.dataset.period;
+        document.querySelectorAll('[data-period]').forEach(b => b.classList.toggle('active', b.dataset.period === state.period));
+        render(true);
+      });
+    });
+
+    document.querySelectorAll('[data-season]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.season === btn.dataset.season) return;
+        state.season = btn.dataset.season;
+        document.querySelectorAll('[data-season]').forEach(b => b.classList.toggle('active', b.dataset.season === state.season));
+        render(true);
+      });
+    });
+
+    let resizeRaf = null;
+    const ro = new ResizeObserver(() => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => render(false));
+    });
+    ro.observe(vizEl);
+
+    render(true);
+  </script>
+</body>
+</html>

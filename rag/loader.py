@@ -5,7 +5,7 @@ from .config import ROOT
 def load_documents():
     for p in sorted((ROOT/'knowledge').rglob('*')):
         if p.suffix.lower() not in ('.md', '.pdf'): continue
-        meta = {'document': str(p.relative_to(ROOT)), 'country': p.relative_to(ROOT/'knowledge').parts[0], 'title': p.stem}
+        meta = {'document': str(p.relative_to(ROOT)), 'chapter': p.relative_to(ROOT/'knowledge').parts[0], 'title': p.stem}
         if p.suffix.lower() == '.md':
             body = p.read_text(encoding='utf-8')
             match = re.match(r'^---\s*\n(.*?)\n---\s*\n', body, re.S)
