@@ -1,0 +1,13 @@
+{
+  "id": "taiwan_season_shift",
+  "title": "臺灣 6 個百年測站夏長冬短變遷趨勢（百年 vs. 近 50 年）",
+  "chapter": "ch2",
+  "topics": ["season_shift", "summer_extension", "winter_shortening"],
+  "format": "d3-html",
+  "entrypoint": "index.html",
+  "height": 540,
+  "source": "國家氣候變遷科學報告 2024 第二章表 2.2.5（中央氣象署，依李庭慧等人 2018 方法）",
+  "source_url": "https://tccip.ncdr.nat.gov.tw/",
+  "unit": "day/decade, °C/decade",
+  "draft": false
+}

@@ -1,0 +1,13 @@
+{
+  "id": "taiwan_sea_level_vlm",
+  "title": "臺灣沿海 19 個潮位站海平面上升與地層變動（1993–2015）",
+  "chapter": "ch2",
+  "topics": ["sea_level_rise", "land_subsidence", "tide_gauge"],
+  "format": "d3-html",
+  "entrypoint": "index.html",
+  "height": 600,
+  "source": "國家氣候變遷科學報告 2024 第二章表 2.5.1（摘自 Lan et al., 2017, Table 1）",
+  "source_url": "https://tccip.ncdr.nat.gov.tw/",
+  "unit": "mm/yr",
+  "draft": false
+}

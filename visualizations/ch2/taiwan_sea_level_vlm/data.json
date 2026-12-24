@@ -1,0 +1,32 @@
+{
+  "reference": {
+    "taiwan_tg_mean": 2.2,
+    "taiwan_alt_mean": 2.2,
+    "taiwan_alt_std": 0.3,
+    "taiwan_vlm_alt_tg_mean": -6.5,
+    "taiwan_vlm_gps_mean": -7.9,
+    "global_mean_1993_2012": 3.2,
+    "global_std_1993_2012": 0.1
+  },
+  "stations": [
+    {"code": "KL", "name_zh": "基隆", "name_en": "Keelung", "period": "1993-2015", "lat": 25.155, "lon": 121.752, "tg": 2.7, "tg_std": 0.3, "tg_err": 0.6, "alt": 2.3, "alt_std": 0.3, "vlm_alt_tg": 1.5, "vlm_alt_tg_std": 0.5, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.73},
+    {"code": "LD", "name_zh": "龍洞", "name_en": "Longdong", "period": "2001-2015", "lat": 25.098, "lon": 121.918, "tg": 1.6, "tg_std": 0.6, "tg_err": 1.1, "alt": 2.4, "alt_std": 0.3, "vlm_alt_tg": -2.5, "vlm_alt_tg_std": 0.9, "vlm_gps": -3.5, "vlm_gps_std": 0.1, "cc": 0.73},
+    {"code": "GF", "name_zh": "梗枋", "name_en": "Gengfang", "period": "1993-2008", "lat": 24.892, "lon": 121.869, "tg": 3.5, "tg_std": 0.6, "tg_err": 0.9, "alt": 2.4, "alt_std": 0.3, "vlm_alt_tg": 4.2, "vlm_alt_tg_std": 0.7, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.62},
+    {"code": "SA", "name_zh": "蘇澳", "name_en": "Su-ao", "period": "1997-2015", "lat": 24.593, "lon": 121.867, "tg": 1.1, "tg_std": 0.4, "tg_err": 0.6, "alt": 2.3, "alt_std": 0.3, "vlm_alt_tg": -5.2, "vlm_alt_tg_std": 0.5, "vlm_gps": -4.6, "vlm_gps_std": 0.1, "cc": 0.68},
+    {"code": "HL", "name_zh": "花蓮", "name_en": "Hualien", "period": "1997-2015", "lat": 23.981, "lon": 121.624, "tg": -0.5, "tg_std": 0.5, "tg_err": 1.1, "alt": 1.9, "alt_std": 0.5, "vlm_alt_tg": -6.2, "vlm_alt_tg_std": 1.0, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.25},
+    {"code": "CHG", "name_zh": "成功", "name_en": "Chenggong", "period": "1993-2015", "lat": 23.097, "lon": 121.380, "tg": 1.3, "tg_std": 0.4, "tg_err": 1.0, "alt": 2.0, "alt_std": 0.6, "vlm_alt_tg": -2.1, "vlm_alt_tg_std": 0.9, "vlm_gps": 1.5, "vlm_gps_std": 0.1, "cc": 0.20},
+    {"code": "FG", "name_zh": "富岡", "name_en": "Fugang", "period": "1993-2015", "lat": 22.791, "lon": 121.192, "tg": 2.9, "tg_std": 0.4, "tg_err": 0.6, "alt": 2.2, "alt_std": 0.5, "vlm_alt_tg": 1.8, "vlm_alt_tg_std": 0.5, "vlm_gps": -1.2, "vlm_gps_std": 0.1, "cc": 0.57},
+    {"code": "LY", "name_zh": "蘭嶼", "name_en": "Lanyu", "period": "2001-2015", "lat": 22.058, "lon": 121.507, "tg": 1.9, "tg_std": 1.1, "tg_err": 1.3, "alt": 3.0, "alt_std": 0.5, "vlm_alt_tg": -0.4, "vlm_alt_tg_std": 0.7, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.85},
+    {"code": "HBH", "name_zh": "後壁湖", "name_en": "Houbihu", "period": "1998-2015", "lat": 21.946, "lon": 120.745, "tg": 1.6, "tg_std": 0.8, "tg_err": 1.5, "alt": 2.5, "alt_std": 0.5, "vlm_alt_tg": -17.8, "vlm_alt_tg_std": 1.3, "vlm_gps": -23.4, "vlm_gps_std": 0.3, "cc": 0.23},
+    {"code": "SGZ", "name_zh": "蟳廣嘴", "name_en": "Syunguangzui", "period": "1993-2015", "lat": 21.986, "lon": 120.712, "tg": 2.4, "tg_std": 0.4, "tg_err": 0.7, "alt": 2.5, "alt_std": 0.4, "vlm_alt_tg": -10.3, "vlm_alt_tg_std": 0.6, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.49},
+    {"code": "DG", "name_zh": "東港", "name_en": "Donggang", "period": "1998-2015", "lat": 22.465, "lon": 120.438, "tg": 2.8, "tg_std": 0.7, "tg_err": 1.0, "alt": 2.2, "alt_std": 0.4, "vlm_alt_tg": -5.7, "vlm_alt_tg_std": 0.7, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.73},
+    {"code": "KS", "name_zh": "高雄", "name_en": "Kaohsiung", "period": "1993-2014", "lat": 22.614, "lon": 120.288, "tg": 2.7, "tg_std": 0.4, "tg_err": 0.6, "alt": 2.2, "alt_std": 0.4, "vlm_alt_tg": 0.6, "vlm_alt_tg_std": 0.4, "vlm_gps": -0.9, "vlm_gps_std": 0.1, "cc": 0.88},
+    {"code": "JG", "name_zh": "將軍", "name_en": "Jiangjun", "period": "1993-2015", "lat": 23.213, "lon": 120.083, "tg": 2.5, "tg_std": 0.5, "tg_err": 0.7, "alt": 2.2, "alt_std": 0.4, "vlm_alt_tg": -3.1, "vlm_alt_tg_std": 0.5, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.69},
+    {"code": "DS", "name_zh": "東石", "name_en": "Dongshi", "period": "1993-2015", "lat": 23.450, "lon": 120.139, "tg": 2.4, "tg_std": 0.5, "tg_err": 0.9, "alt": 2.3, "alt_std": 0.5, "vlm_alt_tg": -31.0, "vlm_alt_tg_std": 0.7, "vlm_gps": -32.4, "vlm_gps_std": 0.1, "cc": 0.43},
+    {"code": "WG", "name_zh": "塭港", "name_en": "Wenggang", "period": "1993-2015", "lat": 23.467, "lon": 120.123, "tg": 1.8, "tg_std": 0.4, "tg_err": 1.0, "alt": 2.4, "alt_std": 0.5, "vlm_alt_tg": -23.5, "vlm_alt_tg_std": 0.9, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.43},
+    {"code": "PH", "name_zh": "澎湖", "name_en": "Penghu", "period": "1993-2015", "lat": 23.560, "lon": 119.577, "tg": 2.2, "tg_std": 0.4, "tg_err": 0.6, "alt": 2.4, "alt_std": 0.4, "vlm_alt_tg": 5.6, "vlm_alt_tg_std": 0.4, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.70},
+    {"code": "BZL", "name_zh": "箔子寮", "name_en": "Boziliao", "period": "1995-2015", "lat": 23.619, "lon": 120.138, "tg": 2.1, "tg_std": 0.6, "tg_err": 1.1, "alt": 2.5, "alt_std": 0.5, "vlm_alt_tg": -26.8, "vlm_alt_tg_std": 0.9, "vlm_gps": null, "vlm_gps_std": null, "cc": 0.37},
+    {"code": "TCP", "name_zh": "臺中港", "name_en": "Taichung Port", "period": "1993-2015", "lat": 24.288, "lon": 120.533, "tg": 3.7, "tg_std": 0.5, "tg_err": 1.2, "alt": 3.2, "alt_std": 0.8, "vlm_alt_tg": -3.9, "vlm_alt_tg_std": 1.1, "vlm_gps": -3.3, "vlm_gps_std": 0.1, "cc": 0.44},
+    {"code": "HSC", "name_zh": "新竹", "name_en": "Hsinchu", "period": "1993-2015", "lat": 24.849, "lon": 120.921, "tg": 2.8, "tg_std": 0.4, "tg_err": 1.2, "alt": 2.9, "alt_std": 0.8, "vlm_alt_tg": 1.0, "vlm_alt_tg_std": 1.1, "vlm_gps": -3.3, "vlm_gps_std": 0.1, "cc": 0.23}
+  ]
+}
