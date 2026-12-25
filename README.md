@@ -11,7 +11,7 @@ OceanClimate RAG 結合 Retrieval-Augmented Generation（RAG）與互動式資�
 研究範圍以《國家氣候變遷科學報告 2024》的 **第二章、第三章、第四章** 為主軸，目前各章節進度如下：
 
 - **第二章：臺灣氣候變遷分析（`ch2`｜已完成正式資料與 4 組 D3.js v7 互動圖表）**：涵蓋過去歷史觀測趨勢，包含沿海海平面上升與地層下陷、周邊海域海溫階段變遷與海洋酸化、百年測站氣溫趨勢與日夜溫差縮小，以及夏長冬短季節變遷。
-- **第三章：臺灣未來氣候變遷推估（`ch3`｜待組員補齊）**：依據 IPCC AR6 共享社會經濟路徑（SSP）情境之臺灣未來氣溫、降雨、極端天氣與海平面推估。
+- **第三章：臺灣未來氣候變遷推估（`ch3`｜已完成正式資料與 5 組 D3.js v7 互動圖表）**：依據 CMIP6 統計降尺度 SSP 情境與全球暖化程度（GWL）之臺灣未來氣溫、季節長度、降雨、極端高低溫、極端降雨與乾旱、颱風、海平面與空氣品質推估。
 - **第四章：臺灣氣候變遷衝擊（`ch4`｜待組員補齊）**：彙編氣候變遷對臺灣水資源與淹水、坡地與海岸、糧食生產、陸域與海域生態、人類健康與城鄉規劃之領域衝擊。
 
 設計目標是讓核心 RAG 與各章節圖表能平行開發：組員只需依規範提交對應章節的文件與圖表，不必修改核心 RAG 程式。
@@ -67,7 +67,15 @@ oceanclimate-rag/
 │   │   ├── ocean_warming_acidification.md
 │   │   ├── temperature_trends.md
 │   │   └── season_shift.md
-│   ├── ch3/                   # 第三章：臺灣未來氣候變遷推估（待補齊）
+│   ├── ch3/                   # 第三章：臺灣未來氣候變遷推估（8 份正式文件＋template.md）
+│   │   ├── overview_and_methods.md
+│   │   ├── future_temperature.md
+│   │   ├── future_rainfall.md
+│   │   ├── extreme_temperature.md
+│   │   ├── extreme_rainfall_drought.md
+│   │   ├── typhoon_projection.md
+│   │   ├── sea_level_projection.md
+│   │   └── air_quality_projection.md
 │   ├── ch4/                   # 第四章：臺灣氣候變遷衝擊（待補齊）
 │   └── global/                # 跨章節／全球背景參考文件
 ├── visualizations/
@@ -79,13 +87,19 @@ oceanclimate-rag/
 │   │   ├── taiwan_surrounding_seas/
 │   │   ├── taiwan_station_temp_trends/
 │   │   └── taiwan_season_shift/
-│   ├── ch3/                   # 第三章圖表目錄（完成後須附 CHART_GUIDE.md）
+│   ├── ch3/                   # 第三章 5 組自包含 D3.js v7 互動圖表與說明
+│   │   ├── CHART_GUIDE.md     # 第三章動態圖表操作說明與視覺化設計理論
+│   │   ├── ch3_temp_projection/
+│   │   ├── ch3_gwl_extremes_dashboard/
+│   │   ├── ch3_rainfall_projection/
+│   │   ├── ch3_typhoon_projection/
+│   │   └── ch3_sea_level_projection/
 │   └── ch4/                   # 第四章圖表目錄（完成後須附 CHART_GUIDE.md）
 ├── data/                      # 規格文件與組員原始資料（可依章節建立子目錄）
 ├── scripts/
 │   ├── ingest.py              # 建立／更新向量索引
 │   └── calibrate.py           # 校準 RAG_MAX_DISTANCE 相關性門檻
-├── tests/test_core.py         # 單元測試（19 項）
+├── tests/test_core.py         # 單元測試（20 項）
 ├── storage/                   # 執行後產生，不提交 Git
 ├── .env.example               # 環境設定範本
 ├── .gitignore
@@ -106,6 +120,22 @@ oceanclimate-rag/
 | `taiwan_season_shift` | `540px` | `knowledge/ch2/season_shift.md` | 6 百年測站夏長冬短（百年 vs. 近 50 年）：雙向發散季節伸縮條、起迄日偏移拆解與峰值溫度徽章，含臺中 1971–2020 冬季長度 `-10.35` 勘誤註記（表 2.2.5）。 |
 
 > 完整操作步驟、互動功能與對應資訊視覺化理論依據請見 [visualizations/ch2/CHART_GUIDE.md](visualizations/ch2/CHART_GUIDE.md)。
+
+### 已收錄之第三章知識庫與互動圖表
+
+資料來源均為《國家氣候變遷科學報告 2024》第三章〈臺灣未來氣候變遷推估〉（p.205–268），數值皆為**未來情境推估**（統計降尺度基期 `1995–2014`；颱風為 CMIP5 `RCP8.5` 動力降尺度）：
+
+| 圖表 ID（`format: d3-html`） | 高度 | 對應知識庫文件 | 核心內容與互動功能 |
+| --- | --- | --- | --- |
+| `ch3_temp_projection` | `580px` | `knowledge/ch3/future_temperature.md` | 3 分頁：SSP 情境分歧漏斗（短期 0.6–0.8℃ → 世紀末 SSP1-2.6 `+1℃` vs. SSP5-8.5 `+3.4℃`）、GWL 臺灣 vs. 全球啞鈴圖、夏長冬短「第二章觀測 → 第三章推估」發散長條（SSP5-8.5 冬季 2060 年消失）（圖 3.2.1–3.2.6）。 |
+| `ch3_gwl_extremes_dashboard` | `600px` | `knowledge/ch3/extreme_temperature.md` 等 5 份 | GWL 1.5–4℃ 下 9 項指標（ΔT、TX36、HWDI、TNx、TNn、CWDI、年雨量、Rx1day、CDD）小倍數總覽與標準化成長曲線，含指標篩選與「最後 1℃ 占比」排序聯動。 |
+| `ch3_rainfall_projection` | `580px` | `knowledge/ch3/future_rainfall.md`、`extreme_rainfall_drought.md` | 3 分頁：年雨量訊號 vs. 模式範圍（SSP5-8.5 `−6%～+83%`）、乾季越乾／濕季越濕區間圖（實心／空心編碼模式一致性）、rv10／rv50 重現期暴雨（GWL 4℃ 的 10 年一遇 ≈ 現今 50 年一遇）。 |
+| `ch3_typhoon_projection` | `580px` | `knowledge/ch3/typhoon_projection.md` | 3 分頁：颱風指標配對發散長條（個數 `−10%／−50%`、強颱頻率 `+105%／+60%`，可排序）、每年侵臺個數區間左移動畫、強度↑ × 頻率↓ → 年累積雨量拆解（圖 3.5.24–3.5.27）。 |
+| `ch3_sea_level_projection` | `560px` | `knowledge/ch3/sea_level_projection.md` | 基隆、高雄 vs. 全球平均世紀末海平面上升（`0.41–0.82 m`）點圖＋模式四分位差、與全球差值視角、情境聚焦與地圖雙向聯動（3.4 節）。 |
+
+`knowledge/ch3/overview_and_methods.md`（降尺度資料、IPCC 各版本比較與本章摘要）與 `air_quality_projection.md`（GWL 2℃／4℃ 空氣品質）亦已納入索引。
+
+> 完整操作步驟、互動功能與對應資訊視覺化理論依據請見 [visualizations/ch3/CHART_GUIDE.md](visualizations/ch3/CHART_GUIDE.md)。
 
 ## 4. 快速開始 Quick Start
 
@@ -219,6 +249,8 @@ python -m streamlit run app.py
 - 「臺灣海峽 1998–2012 年的暖化停滯與 2012 年後的變化為何？臺灣附近海域的海洋酸化速率是多少？」
 - 「臺灣西南沿海哪些潮位站的地層下陷最嚴重？與絕對海平面上升相比如何？」
 - 「臺灣近 50 年夏長冬短的趨勢為何？哪個測站夏季延長最多、冬季縮短最多？」
+- 「在不同 SSP 情境下，臺灣本世紀末會增溫多少？SSP1-2.6 和 SSP5-8.5 相差多少？」（第三章）
+- 「本世紀末基隆和高雄的海平面在不同排放情境下預計上升多少？」（第三章）
 
 回答內容取決於實際索引的文件。選擇「全部章節」時不限制章節；選擇特定章節（`ch2`、`ch3`、`ch4`）時會同時檢索該章節與 `global` 背景文件。
 
@@ -466,9 +498,9 @@ git push -u origin feature/ch3
 python -m pytest -q
 ```
 
-現有 19 項離線單元測試（不需金鑰、不連網）涵蓋：
+現有 20 項離線單元測試（不需金鑰、不連網）涵蓋：
 - 結構化切塊（含基本重疊切塊、Markdown 標題路徑、不產出純標題段落、表格保留／重複表頭與無標題 PDF 純文字）
-- 文件草稿排除與第二章 4 份文件／4 組圖表連結驗證
+- 文件草稿排除、第二章 4 份文件／4 組圖表連結驗證，以及第三章 8 份文件與 5 組圖表的雙向連結驗證
 - Registry 掃描、`d3-html` 載入與預設高度、草稿／示意圖表排除、重複 ID、路徑穿越、不支援格式與 `plotly-json` 向下相容
 - 後端 `/api/charts`、`/api/charts/{chart_id}`（含 `404`）與 `/api/chat` 各類 OpenAI／Gemini API 錯誤狀態碼（`502`/`429`/`504`）
 - 引用正規化與失敗重試、相關性門檻過濾不呼叫對話模型，以及追問改寫、移除舊引用標記與 `history` 超過 3 筆回傳 `422`
