@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺灣周遭海平面 21 世紀末上升推估（基隆、高雄 vs. 全球平均）</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+      --proj: #7C3AED;
+      --proj-soft: #F3EEFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 560px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ocean); line-height: 1.25; }
+    .title-group .subtitle { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+
+    .badge-pill {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--proj);
+      background: var(--proj-soft); border: 1px solid #DDD0FB;
+      padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; margin-bottom: 8px; flex-shrink: 0; flex-wrap: nowrap;
+    }
+
+    .tabs { display: flex; gap: 4px; }
+    .tab-btn {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+
+    .seg-group { display: inline-flex; background: #E2E8F0; padding: 2px; border-radius: 7px; gap: 2px; }
+    .seg-btn {
+      appearance: none; border: none; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 5px;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .seg-btn.active { background: #FFFFFF; color: var(--ocean); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+
+    .body-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .map-panel { width: 27%; min-width: 170px; position: relative; background: #F8FBFE; border: 1px solid var(--border); border-radius: 9px; }
+    .viz-panel { flex: 1; min-width: 0; position: relative; }
+    .map-panel svg, .viz-panel svg { width: 100%; height: 100%; display: block; }
+
+    .legend-footer {
+      flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--slate);
+    }
+    .legend-items { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .source-note { font-size: 9.8px; color: var(--slate); line-height: 1.35; display: flex; justify-content: space-between; gap: 8px; }
+    .caveat { color: #9A3412; font-weight: 600; }
+
+    .tooltip {
+      position: absolute; pointer-events: none; opacity: 0; background: rgba(15, 23, 42, 0.95); color: #F8FAFC;
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45; max-width: 300px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25); transition: opacity 0.1s ease; z-index: 25;
+    }
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid { display: grid; grid-template-columns: auto auto auto; gap: 1px 10px; font-variant-numeric: tabular-nums; }
+    .tooltip .tt-h { color: #94A3B8; font-size: 10px; }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-note { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1; font-size: 10px; }
+
+    .axis text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .seg-btn { font-size: 10px; padding: 3px 6px; }
+      .title-group h1 { font-size: 14.5px; }
+      .map-panel { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>臺灣周遭海平面 21 世紀末上升推估：基隆、高雄 vs. 全球平均</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill">未來推估｜基準 1995–2014</span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="檢視模式">
+        <button class="tab-btn active" data-view="level" role="tab" aria-selected="true">世紀末上升高度 (m)</button>
+        <button class="tab-btn" data-view="diff" role="tab" aria-selected="false">與全球平均差值 (m)</button>
+      </div>
+      <div class="seg-group" role="group" aria-label="情境聚焦">
+        <button class="seg-btn active" data-ssp="all">全部情境</button>
+        <button class="seg-btn" data-ssp="SSP1-2.6">SSP1-2.6</button>
+        <button class="seg-btn" data-ssp="SSP2-4.5">SSP2-4.5</button>
+        <button class="seg-btn" data-ssp="SSP5-8.5">SSP5-8.5</button>
+      </div>
+    </div>
+
+    <div class="body-split">
+      <div class="map-panel" id="mapPanel"></div>
+      <div class="viz-panel" id="vizPanel"></div>
+    </div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="caveat" id="caveatText"></span>
+        <span>來源：國家氣候變遷科學報告 2024 第三章 3.4 節（p.232；IPCC AR6 Sea Level Projection Tool）</span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    const DATA = {
+      "baseline": "1995–2014",
+      "horizon": "21 世紀末",
+      "statistic": "所有氣候模式推估中位數（m）；四分位差（IQR）代表模式間推估差異，原文僅提供寬度、未提供分位位置",
+      "scenarios": ["SSP1-2.6", "SSP2-4.5", "SSP5-8.5"],
+      "locations": [
+        {
+          "id": "keelung",
+          "name_zh": "基隆",
+          "name_en": "Keelung",
+          "lat": 25.155,
+          "lon": 121.752,
+          "median": {"SSP1-2.6": 0.48, "SSP2-4.5": 0.57, "SSP5-8.5": 0.82},
+          "iqr": {"SSP1-2.6": 0.20, "SSP2-4.5": 0.23, "SSP5-8.5": 0.26}
+        },
+        {
+          "id": "kaohsiung",
+          "name_zh": "高雄",
+          "name_en": "Kaohsiung",
+          "lat": 22.614,
+          "lon": 120.288,
+          "median": {"SSP1-2.6": 0.41, "SSP2-4.5": 0.56, "SSP5-8.5": 0.78},
+          "iqr": {"SSP1-2.6": 0.25, "SSP2-4.5": 0.27, "SSP5-8.5": 0.29}
+        },
+        {
+          "id": "global",
+          "name_zh": "全球平均",
+          "name_en": "Global mean",
+          "lat": null,
+          "lon": null,
+          "median": {"SSP1-2.6": 0.44, "SSP2-4.5": 0.56, "SSP5-8.5": 0.77},
+          "iqr": null
+        }
+      ],
+      "notes": [
+        "熱膨脹效應約占海平面上升的 3 至 4 成；冰原過程因模式低一致性與證據有限，不確定性較高（p.232）。",
+        "臺灣東岸的海平面變化較西岸大（Sung et al., 2021），與熱膨脹及風場驅動之海洋環流改變有關（Yamanaka et al., 2021）。",
+        "CMIP6 海洋模式解析度約 100 km，臺灣本島僅占 2–3 個網格點，需高解析度區域海洋模式動力降尺度（p.232）。",
+        "本推估為絕對海平面變化，未含地層下陷；第二章觀測顯示西南沿海部分潮位站地層下陷達每年 17.8–31.0 mm（1993–2015）。"
+      ],
+      "source": "國家氣候變遷科學報告 2024 第三章 3.4 節（p.232；摘要 p.208），資料引用 IPCC AR6 Sea Level Projection Tool"
+    };
+
+    // Same simplified outline as visualizations/ch2/taiwan_sea_level_vlm for cross-chapter consistency
+    const TAIWAN_GEOJSON = {
+      "type": "FeatureCollection",
+      "features": [
+        { "type": "Feature", "properties": { "name": "臺灣本島" }, "geometry": { "type": "Polygon", "coordinates": [[
+          [121.54, 25.30], [121.74, 25.16], [121.99, 25.01], [121.87, 24.86],
+          [121.84, 24.60], [121.73, 24.32], [121.63, 24.00], [121.55, 23.62],
+          [121.41, 23.12], [121.20, 22.80], [120.95, 22.40], [120.89, 22.10],
+          [120.85, 21.90], [120.72, 21.93], [120.69, 22.08], [120.55, 22.36],
+          [120.38, 22.50], [120.26, 22.64], [120.16, 22.94], [120.05, 23.16],
+          [120.11, 23.45], [120.14, 23.68], [120.26, 23.92], [120.46, 24.24],
+          [120.64, 24.52], [120.91, 24.84], [121.08, 25.04], [121.38, 25.18],
+          [121.54, 25.30]
+        ]] } },
+        { "type": "Feature", "properties": { "name": "澎湖" }, "geometry": { "type": "Polygon", "coordinates": [[
+          [119.50, 23.62], [119.65, 23.62], [119.66, 23.50], [119.52, 23.49], [119.50, 23.62]
+        ]] } },
+        { "type": "Feature", "properties": { "name": "蘭嶼" }, "geometry": { "type": "Polygon", "coordinates": [[
+          [121.48, 22.09], [121.58, 22.07], [121.57, 22.00], [121.49, 22.02], [121.48, 22.09]
+        ]] } }
+      ]
+    };
+
+    // IPCC AR6 SSP colour convention (also used by the report's projection figures)
+    const SSP_COLORS = { 'SSP1-2.6': '#173C66', 'SSP2-4.5': '#F79420', 'SSP5-8.5': '#951B1E' };
+    const COLORS = { ocean: '#0F4C81', warm: '#C0392B', teal: '#16A085', slate: '#64748B', ink: '#0F172A', muted: '#475569' };
+
+    const state = { view: 'level', ssp: 'all', hover: null };
+
+    const shellEl = document.getElementById('appShell');
+    const vizEl = document.getElementById('vizPanel');
+    const mapEl = document.getElementById('mapPanel');
+    const subtitleEl = document.getElementById('subtitleText');
+    const legendEl = document.getElementById('legendItems');
+    const caveatEl = document.getElementById('caveatText');
+    const tooltipEl = document.getElementById('tooltip');
+
+    const LOC = Object.fromEntries(DATA.locations.map(d => [d.id, d]));
+    const fmtM = v => `${v.toFixed(2)} m`;
+    const fmtDiff = v => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(2)} m`;
+    const sspOpacity = s => (state.ssp === 'all' || state.ssp === s) ? 1 : 0.18;
+    const focusSsp = () => state.ssp === 'all' ? 'SSP5-8.5' : state.ssp;
+
+    function locationTooltip(loc) {
+      const rows = DATA.scenarios.map(s => {
+        const iqr = loc.iqr ? `${loc.iqr[s].toFixed(2)} m` : '—';
+        return `<span class="tt-k" style="color:${s === 'SSP1-2.6' ? '#93C5FD' : s === 'SSP2-4.5' ? '#FCD34D' : '#FCA5A5'}">${s}</span><span class="tt-v">${fmtM(loc.median[s])}</span><span class="tt-v">${iqr}</span>`;
+      }).join('');
+      const spread = loc.median['SSP5-8.5'] - loc.median['SSP1-2.6'];
+      const extra = loc.id === 'global'
+        ? '全球平均僅列中位數；原文指出 21 世紀末臺灣周遭平均海平面上升較全球平均高，且東岸變化較西岸大（Sung et al., 2021）。'
+        : `高低排放情境差距 ${spread.toFixed(2)} m（SSP5-8.5 − SSP1-2.6，依原文數值相減）。四分位差隨排放情境升高而擴大。`;
+      return `
+        <div class="tt-title">${loc.name_zh}（${loc.name_en}）｜${DATA.horizon}海平面上升</div>
+        <div class="tt-grid">
+          <span class="tt-h">情境</span><span class="tt-h" style="text-align:right">中位數</span><span class="tt-h" style="text-align:right">四分位差</span>
+          ${rows}
+        </div>
+        <div class="tt-note">${extra}<br/>基準期 ${DATA.baseline}；為絕對海平面變化，未含地層下陷。</div>`;
+    }
+
+    function showTooltip(event, html) {
+      tooltipEl.innerHTML = html;
+      tooltipEl.style.opacity = '1';
+      moveTooltip(event);
+    }
+
+    function moveTooltip(event) {
+      const shellRect = shellEl.getBoundingClientRect();
+      const ttRect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - shellRect.left + 12;
+      let top = event.clientY - shellRect.top - 10;
+      if (left + ttRect.width > shellRect.width - 8) left = event.clientX - shellRect.left - ttRect.width - 12;
+      if (top + ttRect.height > shellRect.height - 8) top = shellRect.height - ttRect.height - 8;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideTooltip() { tooltipEl.style.opacity = '0'; }
+
+    function setHover(id, event) {
+      state.hover = id;
+      d3.select(vizEl).selectAll('.row-hl').attr('fill', d => (d && d.id === id) ? '#F1F5F9' : 'transparent');
+      d3.select(mapEl).selectAll('.map-dot')
+        .attr('stroke-width', d => d.id === id ? 3 : 1.5)
+        .attr('r', d => d.id === id ? 9 : 7);
+      if (id && event) showTooltip(event, locationTooltip(LOC[id]));
+      if (!id) hideTooltip();
+    }
+
+    function updateChrome() {
+      if (state.view === 'level') {
+        subtitleEl.textContent = `${DATA.horizon}相對 ${DATA.baseline} 的海平面上升（所有模式中位數）｜右側為模式四分位差，代表推估不確定性`;
+        caveatEl.textContent = '註：原文僅提供四分位差「寬度」，故獨立以長條呈現，不繪製對稱誤差棒。';
+      } else {
+        subtitleEl.textContent = `基隆、高雄減去全球平均中位數（依原文數值相減之示意比較，非原文獨立欄位）｜正值＝高於全球平均`;
+        caveatEl.textContent = '註：差值僅 0–0.05 m，遠小於模式四分位差（0.20–0.29 m），解讀時須保守。';
+      }
+      legendEl.innerHTML = DATA.scenarios.map(s =>
+        `<span class="legend-item"><span class="swatch" style="background:${SSP_COLORS[s]}"></span>${s}</span>`).join('') +
+        `<span class="legend-item">● 實心圓＝模式中位數</span>` +
+        `<span class="legend-item">熱膨脹約占 3–4 成｜冰原過程不確定性高</span>`;
+    }
+
+    function renderMap() {
+      const rect = mapEl.getBoundingClientRect();
+      if (rect.width < 20) return;
+      const width = rect.width;
+      const height = rect.height;
+      const root = d3.select(mapEl);
+      root.selectAll('*').remove();
+      const svg = root.append('svg').attr('viewBox', `0 0 ${width} ${height}`);
+      const projection = d3.geoMercator().fitExtent([[16, 40], [width - 16, height - 52]], TAIWAN_GEOJSON);
+      const path = d3.geoPath(projection);
+
+      svg.append('text').attr('x', 10).attr('y', 18).attr('font-size', 11).attr('font-weight', 700)
+        .attr('fill', COLORS.ocean).text('推估位置');
+      svg.append('text').attr('x', 10).attr('y', 32).attr('font-size', 9.8).attr('fill', COLORS.slate)
+        .text(`標籤：${focusSsp()} 中位數`);
+
+      svg.selectAll('.land').data(TAIWAN_GEOJSON.features).join('path')
+        .attr('class', 'land').attr('d', path)
+        .attr('fill', '#E2E8F0').attr('stroke', '#94A3B8').attr('stroke-width', 1.1);
+
+      svg.append('text').attr('x', 10).attr('y', height - 35).attr('font-size', 9.5).attr('fill', COLORS.teal)
+        .attr('font-weight', 700).text('東岸變化較西岸大（Sung et al., 2021）');
+
+      const pts = DATA.locations.filter(d => d.lat !== null);
+      const s = focusSsp();
+      const g = svg.selectAll('.map-pt').data(pts).join('g').attr('class', 'map-pt')
+        .attr('transform', d => `translate(${projection([d.lon, d.lat])})`)
+        .style('cursor', 'pointer')
+        .on('mouseenter', (event, d) => setHover(d.id, event))
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', () => setHover(null));
+
+      g.append('circle').attr('class', 'map-dot').attr('r', 7)
+        .attr('fill', SSP_COLORS[s]).attr('stroke', '#FFFFFF').attr('stroke-width', 1.5);
+
+      g.append('text')
+        .attr('x', d => d.id === 'keelung' ? -10 : -10)
+        .attr('y', d => d.id === 'keelung' ? -10 : 4)
+        .attr('text-anchor', 'end').attr('font-size', 11).attr('font-weight', 700).attr('fill', COLORS.ink)
+        .style('paint-order', 'stroke').style('stroke', '#F8FBFE').style('stroke-width', '3px')
+        .text(d => `${d.name_zh} ${d.median[s].toFixed(2)} m`);
+
+      svg.append('text').attr('x', 10).attr('y', height - 22).attr('font-size', 9.5).attr('fill', COLORS.slate)
+        .text('全球平均：' + DATA.scenarios.map(k => DATA.locations[2].median[k].toFixed(2)).join(' / ') + ' m');
+      svg.append('text').attr('x', 10).attr('y', height - 9).attr('font-size', 9.5).attr('fill', COLORS.slate)
+        .text('（SSP1-2.6 / SSP2-4.5 / SSP5-8.5）');
+    }
+
+    function renderLevel(svg, width, height, animate) {
+      const margin = { top: 30, right: 12, bottom: 34, left: 98 };
+      const iqrW = Math.max(120, Math.min(170, width * 0.26));
+      const gap = 26;
+      const mainW = width - margin.left - margin.right - iqrW - gap;
+      const innerH = height - margin.top - margin.bottom;
+      const dur = animate ? 600 : 0;
+
+      const y = d3.scaleBand().domain(DATA.locations.map(d => d.id)).range([0, innerH]).padding(0.2);
+      const x = d3.scaleLinear().domain([0, 0.9]).range([0, mainW]);
+      const xi = d3.scaleLinear().domain([0, 0.32]).range([0, iqrW]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(9).tickSize(innerH).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(x).ticks(9).tickFormat(d => d.toFixed(1)));
+      g.append('text').attr('x', mainW / 2).attr('y', innerH + 28).attr('text-anchor', 'middle')
+        .attr('font-size', 10.5).attr('fill', COLORS.slate).text('海平面上升中位數 (m，相對 1995–2014)');
+      g.append('text').attr('x', 0).attr('y', -12).attr('font-size', 11).attr('font-weight', 700)
+        .attr('fill', COLORS.ocean).text('① 中位數：排放越高，上升越多');
+
+      const gi = g.append('g').attr('transform', `translate(${mainW + gap},0)`);
+      gi.append('g').attr('class', 'grid').call(d3.axisBottom(xi).ticks(3).tickSize(innerH).tickFormat(''));
+      gi.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(xi).ticks(3).tickFormat(d => d.toFixed(1)));
+      gi.append('text').attr('x', iqrW / 2).attr('y', innerH + 28).attr('text-anchor', 'middle')
+        .attr('font-size', 10.5).attr('fill', COLORS.slate).text('模式四分位差 (m)');
+      gi.append('text').attr('x', 0).attr('y', -12).attr('font-size', 11).attr('font-weight', 700)
+        .attr('fill', COLORS.muted).text('② 不確定性');
+
+      const rows = g.selectAll('.loc-row').data(DATA.locations, d => d.id).join('g')
+        .attr('class', 'loc-row')
+        .attr('transform', d => `translate(0,${y(d.id)})`)
+        .style('cursor', 'pointer')
+        .on('mouseenter', (event, d) => setHover(d.id, event))
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', () => setHover(null));
+
+      const bh = y.bandwidth();
+      rows.append('rect').attr('class', 'row-hl').attr('x', -margin.left + 4).attr('y', -6)
+        .attr('width', width - 8).attr('height', bh + 12).attr('rx', 7).attr('fill', 'transparent');
+
+      rows.append('text').attr('x', -12).attr('y', bh / 2 - 2).attr('text-anchor', 'end')
+        .attr('font-size', 13).attr('font-weight', 700).attr('fill', d => d.id === 'global' ? COLORS.slate : COLORS.ink)
+        .text(d => d.name_zh);
+      rows.append('text').attr('x', -12).attr('y', bh / 2 + 12).attr('text-anchor', 'end')
+        .attr('font-size', 9.5).attr('fill', COLORS.slate).text(d => d.name_en);
+
+      const cy = bh / 2;
+      const offsets = { 'SSP1-2.6': -bh * 0.22, 'SSP2-4.5': 0, 'SSP5-8.5': bh * 0.22 };
+
+      rows.append('line')
+        .attr('x1', d => x(d3.min(DATA.scenarios, s => d.median[s])))
+        .attr('x2', d => x(d3.min(DATA.scenarios, s => d.median[s])))
+        .attr('y1', cy).attr('y2', cy)
+        .attr('stroke', '#CBD5E1').attr('stroke-width', 3).attr('stroke-linecap', 'round')
+        .transition().duration(dur).ease(d3.easeCubicOut)
+        .attr('x2', d => x(d3.max(DATA.scenarios, s => d.median[s])));
+
+      rows.append('text')
+        .attr('x', -12).attr('y', bh / 2 + 26).attr('text-anchor', 'end')
+        .attr('font-size', 9.5).attr('font-weight', 700).attr('fill', COLORS.warm)
+        .text(d => `高低情境差 ${(d.median['SSP5-8.5'] - d.median['SSP1-2.6']).toFixed(2)} m`)
+        .attr('opacity', state.ssp === 'all' ? 1 : 0.3);
+
+      DATA.scenarios.forEach(s => {
+        rows.append('line')
+          .attr('x1', d => x(d.median[s])).attr('x2', d => x(d.median[s]))
+          .attr('y1', cy).attr('y2', cy + offsets[s])
+          .attr('stroke', SSP_COLORS[s]).attr('stroke-width', 1).attr('opacity', sspOpacity(s));
+        rows.append('circle')
+          .attr('cx', 0).attr('cy', cy + offsets[s]).attr('r', 6.5)
+          .attr('fill', SSP_COLORS[s]).attr('stroke', '#FFFFFF').attr('stroke-width', 1.4)
+          .attr('opacity', sspOpacity(s))
+          .transition().duration(dur).ease(d3.easeCubicOut)
+          .attr('cx', d => x(d.median[s]));
+        rows.append('text')
+          .attr('x', d => x(d.median[s])).attr('y', cy + offsets[s] + (s === 'SSP5-8.5' ? 19 : -11))
+          .attr('text-anchor', 'middle').attr('font-size', 10).attr('font-weight', 700)
+          .attr('fill', SSP_COLORS[s]).attr('opacity', sspOpacity(s))
+          .style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px')
+          .text(d => d.median[s].toFixed(2));
+      });
+
+      const ih = Math.max(6, (bh - 10) / 3);
+      const iqrRows = gi.selectAll('.iqr-row').data(DATA.locations, d => d.id).join('g')
+        .attr('class', 'iqr-row').attr('transform', d => `translate(0,${y(d.id)})`);
+
+      iqrRows.each(function(d) {
+        const sel = d3.select(this);
+        if (!d.iqr) {
+          sel.append('text').attr('x', 4).attr('y', bh / 2 + 4).attr('font-size', 10).attr('fill', COLORS.slate)
+            .text('原文未提供四分位差');
+          return;
+        }
+        DATA.scenarios.forEach((s, i) => {
+          sel.append('rect').attr('x', 0).attr('y', 4 + i * (ih + 2)).attr('height', ih).attr('rx', 2)
+            .attr('width', 0).attr('fill', SSP_COLORS[s]).attr('fill-opacity', 0.78).attr('opacity', sspOpacity(s))
+            .transition().duration(dur).ease(d3.easeCubicOut).attr('width', xi(d.iqr[s]));
+          sel.append('text').attr('x', xi(d.iqr[s]) + 4).attr('y', 4 + i * (ih + 2) + ih / 2 + 3.5)
+            .attr('font-size', 9.5).attr('font-weight', 700).attr('fill', SSP_COLORS[s]).attr('opacity', sspOpacity(s))
+            .text(d.iqr[s].toFixed(2));
+        });
+      });
+    }
+
+    function renderDiff(svg, width, height, animate) {
+      const margin = { top: 30, right: 24, bottom: 34, left: 118 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const dur = animate ? 600 : 0;
+      const global = LOC.global;
+      const rows = [];
+      ['keelung', 'kaohsiung'].forEach(id => DATA.scenarios.forEach(s => {
+        rows.push({ id, key: `${id}|${s}`, s, loc: LOC[id], diff: +(LOC[id].median[s] - global.median[s]).toFixed(2) });
+      }));
+
+      const y = d3.scaleBand().domain(rows.map(r => r.key)).range([0, innerH]).paddingInner(0.28).paddingOuter(0.15);
+      const x = d3.scaleLinear().domain([-0.06, 0.06]).range([0, innerW]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(6).tickSize(innerH).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(x).ticks(6).tickFormat(d => `${d > 0 ? '+' : ''}${d.toFixed(2)}`));
+      g.append('text').attr('x', innerW / 2).attr('y', innerH + 28).attr('text-anchor', 'middle')
+        .attr('font-size', 10.5).attr('fill', COLORS.slate).text('與全球平均中位數之差 (m)');
+      g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', -6).attr('y2', innerH)
+        .attr('stroke', '#334155').attr('stroke-width', 1.5);
+      g.append('text').attr('x', x(0) - 8).attr('y', -12).attr('text-anchor', 'end').attr('font-size', 10.5)
+        .attr('font-weight', 700).attr('fill', COLORS.ocean).text('← 低於全球平均');
+      g.append('text').attr('x', x(0) + 8).attr('y', -12).attr('text-anchor', 'start').attr('font-size', 10.5)
+        .attr('font-weight', 700).attr('fill', COLORS.warm).text('高於全球平均 →');
+
+      ['keelung', 'kaohsiung'].forEach(id => {
+        const first = y(`${id}|SSP1-2.6`);
+        const last = y(`${id}|SSP5-8.5`) + y.bandwidth();
+        g.append('text').attr('x', -margin.left + 8).attr('y', (first + last) / 2 + 4)
+          .attr('font-size', 13).attr('font-weight', 700).attr('fill', COLORS.ink).text(LOC[id].name_zh);
+        if (id === 'kaohsiung') {
+          g.append('line').attr('x1', -margin.left + 6).attr('x2', innerW).attr('y1', first - 6).attr('y2', first - 6)
+            .attr('stroke', '#E2E8F0');
+        }
+      });
+
+      const rg = g.selectAll('.diff-row').data(rows, d => d.key).join('g').attr('class', 'diff-row')
+        .attr('transform', d => `translate(0,${y(d.key)})`)
+        .style('cursor', 'pointer')
+        .on('mouseenter', (event, d) => {
+          d3.select(event.currentTarget).select('.row-hl').attr('fill', '#F1F5F9');
+          showTooltip(event, `
+            <div class="tt-title">${d.loc.name_zh}｜${d.s}</div>
+            <div class="tt-grid" style="grid-template-columns:auto auto">
+              <span class="tt-k">${d.loc.name_zh}中位數</span><span class="tt-v">${fmtM(d.loc.median[d.s])}</span>
+              <span class="tt-k">全球平均</span><span class="tt-v">${fmtM(global.median[d.s])}</span>
+              <span class="tt-k">差值</span><span class="tt-v">${fmtDiff(d.diff)}</span>
+              <span class="tt-k">模式四分位差</span><span class="tt-v">${fmtM(d.loc.iqr[d.s])}</span>
+            </div>
+            <div class="tt-note">差值依原文中位數相減，為示意比較；其幅度遠小於模式四分位差。</div>`);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', event => { d3.select(event.currentTarget).select('.row-hl').attr('fill', 'transparent'); hideTooltip(); });
+
+      const bh = y.bandwidth();
+      rg.append('rect').attr('class', 'row-hl').attr('x', -60).attr('y', -3).attr('width', innerW + 66)
+        .attr('height', bh + 6).attr('rx', 5).attr('fill', 'transparent');
+      rg.append('text').attr('x', -8).attr('y', bh / 2 + 4).attr('text-anchor', 'end').attr('font-size', 10.5)
+        .attr('font-weight', 700).attr('fill', d => SSP_COLORS[d.s]).attr('opacity', d => sspOpacity(d.s)).text(d => d.s);
+      rg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', bh / 2).attr('y2', bh / 2)
+        .attr('stroke', d => SSP_COLORS[d.s]).attr('stroke-width', 2.4).attr('opacity', d => sspOpacity(d.s))
+        .transition().duration(dur).ease(d3.easeCubicOut).attr('x2', d => x(d.diff));
+      rg.append('circle').attr('cx', x(0)).attr('cy', bh / 2).attr('r', 6.5)
+        .attr('fill', d => SSP_COLORS[d.s]).attr('stroke', '#FFFFFF').attr('stroke-width', 1.4)
+        .attr('opacity', d => sspOpacity(d.s))
+        .transition().duration(dur).ease(d3.easeCubicOut).attr('cx', d => x(d.diff));
+      rg.append('text')
+        .attr('x', d => x(d.diff) + (d.diff < 0 ? -11 : 11)).attr('y', bh / 2 + 4)
+        .attr('text-anchor', d => d.diff < 0 ? 'end' : 'start')
+        .attr('font-size', 10.5).attr('font-weight', 700).attr('fill', d => SSP_COLORS[d.s]).attr('opacity', d => sspOpacity(d.s))
+        .text(d => fmtDiff(d.diff));
+    }
+
+    function render(animate = true) {
+      hideTooltip();
+      updateChrome();
+      renderMap();
+      const rect = vizEl.getBoundingClientRect();
+      const width = Math.max(420, rect.width);
+      const height = Math.max(240, rect.height);
+      const root = d3.select(vizEl);
+      root.selectAll('*').remove();
+      const svg = root.append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMid meet');
+      if (state.view === 'level') renderLevel(svg, width, height, animate);
+      else renderDiff(svg, width, height, animate);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (state.view === btn.dataset.view) return;
+      state.view = btn.dataset.view;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.view === state.view;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      render(true);
+    }));
+
+    document.querySelectorAll('.seg-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (state.ssp === btn.dataset.ssp) return;
+      state.ssp = btn.dataset.ssp;
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.ssp === state.ssp));
+      render(false);
+    }));
+
+    let resizeRaf = null;
+    let firstObserve = true;
+    new ResizeObserver(() => {
+      if (firstObserve) { firstObserve = false; return; }
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => render(false));
+    }).observe(vizEl);
+
+    render(true);
+  </script>
+</body>
+</html>

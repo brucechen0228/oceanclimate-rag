@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺灣未來溫度推估：SSP 情境分歧、全球暖化程度與季節長度</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --warm-soft: #FDF2F1;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+      --proj: #7C3AED;
+      --proj-soft: #F3EEFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 580px; overflow: hidden;
+      background: var(--bg); color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%; width: 100%; display: flex; flex-direction: column;
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 10px;
+      position: relative; overflow: hidden;
+    }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ocean); line-height: 1.25; }
+    .title-group .subtitle { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .badge-pill {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--proj); background: var(--proj-soft);
+      border: 1px solid #DDD0FB; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 9px; margin-bottom: 8px; flex-shrink: 0;
+    }
+    .tabs { display: flex; gap: 4px; }
+    .tab-btn {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+    .play-btn {
+      appearance: none; border: 1px solid #CBD5E1; background: #FFFFFF; color: var(--ocean);
+      font-family: inherit; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .play-btn:hover { background: var(--ocean-soft); }
+
+    .body-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .viz-panel { flex: 1; min-width: 0; position: relative; }
+    .viz-panel svg { width: 100%; height: 100%; display: block; }
+    .side-card {
+      width: 25%; min-width: 190px; max-width: 260px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 11px; font-size: 11px; line-height: 1.5; color: var(--muted); overflow: hidden;
+    }
+    .side-card h3 { margin: 0 0 6px; font-size: 12px; color: var(--ocean); }
+    .side-card .item { margin-bottom: 6px; padding-left: 8px; border-left: 3px solid #CBD5E1; }
+    .side-card .item b { color: var(--ink); }
+    .side-card .item.warm { border-left-color: var(--warm); }
+    .side-card .item.ocean { border-left-color: var(--ocean); }
+    .side-card .item.proj { border-left-color: var(--proj); }
+    .side-card .item.teal { border-left-color: var(--teal); }
+    .side-card .note { font-size: 10px; color: var(--slate); margin-top: 4px; }
+
+    .legend-footer {
+      flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--slate);
+    }
+    .legend-items { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .swatch { width: 11px; height: 9px; border-radius: 2px; display: inline-block; }
+    .source-note { font-size: 9.8px; color: var(--slate); line-height: 1.35; display: flex; justify-content: space-between; gap: 8px; }
+    .caveat { color: #9A3412; font-weight: 600; }
+
+    .tooltip {
+      position: absolute; pointer-events: none; opacity: 0; background: rgba(15, 23, 42, 0.95); color: #F8FAFC;
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45; max-width: 290px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25); transition: opacity 0.1s ease; z-index: 25;
+    }
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid { display: grid; grid-template-columns: auto auto; gap: 1px 12px; font-variant-numeric: tabular-nums; }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-note { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1; font-size: 10px; }
+
+    .axis text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .title-group h1 { font-size: 14.5px; }
+      .side-card { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>臺灣未來溫度推估：SSP 情境分歧、全球暖化程度與季節長度</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill" id="contextBadge">未來推估｜基準 1995–2014</span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="主題切換">
+        <button class="tab-btn active" data-view="ssp" role="tab" aria-selected="true">① SSP 情境 × 時期</button>
+        <button class="tab-btn" data-view="gwl" role="tab" aria-selected="false">② GWL：臺灣 vs. 全球</button>
+        <button class="tab-btn" data-view="season" role="tab" aria-selected="false">③ 季節長度：過去 → 未來</button>
+      </div>
+      <button class="play-btn" id="replayBtn" title="重新播放目前分頁的動畫">▶ 重播動畫</button>
+    </div>
+
+    <div class="body-split">
+      <div class="viz-panel" id="vizPanel"></div>
+      <div class="side-card" id="sideCard"></div>
+    </div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="caveat" id="caveatText"></span>
+        <span id="sourceText"></span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    const DATA = {
+      "baseline": "1995–2014",
+      "ssp_periods": {
+        "periods": [
+          {
+            "id": "short",
+            "label": "短期",
+            "years": "2021–2040"
+          },
+          {
+            "id": "mid",
+            "label": "中期",
+            "years": "2041–2060"
+          },
+          {
+            "id": "long",
+            "label": "長期",
+            "years": "2081–2100"
+          }
+        ],
+        "short_range_all_ssp": [
+          0.6,
+          0.8
+        ],
+        "series": [
+          {
+            "ssp": "SSP1-2.6",
+            "mid": 1.0,
+            "long": 1.0
+          },
+          {
+            "ssp": "SSP5-8.5",
+            "mid": 1.6,
+            "long": 3.4
+          }
+        ],
+        "not_reported": [
+          "SSP2-4.5",
+          "SSP3-7.0"
+        ],
+        "spatial_long": {
+          "SSP1-2.6": 1.5,
+          "SSP5-8.5": 3.5
+        },
+        "global_vs_taiwan_long_footnote": {
+          "global": 3.99,
+          "taiwan": 3.5
+        },
+        "statistic": "CMIP6 統計降尺度模式中位數，20 年滑動平均（圖 3.2.1）",
+        "page": "p.216–217"
+      },
+      "gwl": {
+        "levels": [
+          1.5,
+          2,
+          3,
+          4
+        ],
+        "taiwan": [
+          0.6,
+          1.1,
+          1.9,
+          2.7
+        ],
+        "global_since_baseline": [
+          0.5,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "note": "基期 1995–2014 對應 GWL 1℃；全球相對基期增溫＝GWL − 1℃。臺灣在 GWL 1.5、2℃ 增溫較全球大，GWL 3、4℃ 則全球略大於臺灣；北部增溫略大於南部。",
+        "statistic": "CMIP6 統計降尺度模式 20 年氣候平均中位數（圖 3.2.3b）",
+        "page": "p.218"
+      },
+      "season_length": {
+        "unit": "天",
+        "month_to_day_note": "原文以月描述者以每月約 30 天概算，僅供示意",
+        "rows": [
+          {
+            "id": "obs_early20",
+            "group": "obs",
+            "label": "20 世紀初",
+            "sub": "第二章百年測站觀測",
+            "summer": {
+              "kind": "approx",
+              "value": 60,
+              "text": "約 2 個月"
+            },
+            "winter": {
+              "kind": "lower_bound",
+              "value": 90,
+              "text": "3 個多月"
+            },
+            "page": "第二章 p.147–148"
+          },
+          {
+            "id": "obs_early21",
+            "group": "obs",
+            "label": "21 世紀初",
+            "sub": "第二章百年測站觀測",
+            "summer": {
+              "kind": "range",
+              "min": 120,
+              "max": 150,
+              "text": "4–5 個月"
+            },
+            "winter": {
+              "kind": "range",
+              "min": 30,
+              "max": 60,
+              "text": "1–2 個月"
+            },
+            "page": "第二章 p.147–148"
+          },
+          {
+            "id": "ssp126",
+            "group": "proj",
+            "label": "SSP1-2.6",
+            "sub": "2040–2050 年後趨穩",
+            "summer": {
+              "kind": "approx",
+              "value": 150,
+              "text": "約 150 天"
+            },
+            "winter": {
+              "kind": "approx",
+              "value": 45,
+              "text": "約 45 天"
+            },
+            "milestone": "冬季維持約 45 天，不消失",
+            "page": "p.219–220"
+          },
+          {
+            "id": "ssp245",
+            "group": "proj",
+            "label": "SSP2-4.5",
+            "sub": "世紀末",
+            "summer": {
+              "kind": "lower_bound",
+              "value": 150,
+              "text": "持續增加，> 150 天"
+            },
+            "winter": {
+              "kind": "zero",
+              "value": 0,
+              "text": "已無冬季"
+            },
+            "milestone": "2080–2090 年間冬季消失",
+            "page": "p.220；摘要 p.206"
+          },
+          {
+            "id": "ssp370",
+            "group": "proj",
+            "label": "SSP3-7.0",
+            "sub": "世紀末",
+            "summer": {
+              "kind": "lower_bound",
+              "value": 150,
+              "text": "持續增加，> 150 天"
+            },
+            "winter": {
+              "kind": "zero",
+              "value": 0,
+              "text": "已無冬季"
+            },
+            "milestone": "2080–2090 年間冬季消失",
+            "page": "p.220；摘要 p.206"
+          },
+          {
+            "id": "ssp585",
+            "group": "proj",
+            "label": "SSP5-8.5",
+            "sub": "世紀末",
+            "summer": {
+              "kind": "approx",
+              "value": 210,
+              "text": "近 7 個月"
+            },
+            "winter": {
+              "kind": "zero",
+              "value": 0,
+              "text": "已無冬季"
+            },
+            "milestone": "2060 年冬季即消失",
+            "page": "p.220"
+          }
+        ],
+        "method_note": "第三章推估採 Yan et al. (2011) 方法與歷史模擬 1961–1990 門檻；第二章觀測採李庭慧等人 (2018) 方法與 1961–1990 基準，方法不同，僅供趨勢對照。"
+      },
+      "source": "國家氣候變遷科學報告 2024 第三章 3.2 節（p.216–221；摘要 p.206），季節長度觀測列引用第二章 p.147–148"
+    };
+
+    const SSP_COLORS = { 'SSP1-2.6': '#173C66', 'SSP2-4.5': '#F79420', 'SSP3-7.0': '#E71D25', 'SSP5-8.5': '#951B1E' };
+    const COLORS = { ocean: '#0F4C81', warm: '#C0392B', teal: '#16A085', slate: '#64748B', ink: '#0F172A', muted: '#475569', proj: '#7C3AED' };
+
+    const state = { view: 'ssp' };
+
+    const shellEl = document.getElementById('appShell');
+    const vizEl = document.getElementById('vizPanel');
+    const sideEl = document.getElementById('sideCard');
+    const subtitleEl = document.getElementById('subtitleText');
+    const legendEl = document.getElementById('legendItems');
+    const caveatEl = document.getElementById('caveatText');
+    const sourceEl = document.getElementById('sourceText');
+    const tooltipEl = document.getElementById('tooltip');
+
+    const signed = (v, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(d)}`;
+
+    function showTooltip(event, html) {
+      tooltipEl.innerHTML = html;
+      tooltipEl.style.opacity = '1';
+      moveTooltip(event);
+    }
+    function moveTooltip(event) {
+      const shellRect = shellEl.getBoundingClientRect();
+      const ttRect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - shellRect.left + 12;
+      let top = event.clientY - shellRect.top - 10;
+      if (left + ttRect.width > shellRect.width - 8) left = event.clientX - shellRect.left - ttRect.width - 12;
+      if (top + ttRect.height > shellRect.height - 8) top = shellRect.height - ttRect.height - 8;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+    function hideTooltip() { tooltipEl.style.opacity = '0'; }
+
+    function drawLine(sel, dur) {
+      sel.each(function() {
+        const len = this.getTotalLength();
+        d3.select(this).attr('stroke-dasharray', `${len} ${len}`).attr('stroke-dashoffset', dur ? len : 0)
+          .transition().duration(dur).ease(d3.easeCubicInOut).attr('stroke-dashoffset', 0)
+          .on('end', function() { d3.select(this).attr('stroke-dasharray', null); });
+      });
+    }
+
+    /* ---------- ① SSP × period ---------- */
+    function renderSsp(svg, width, height, dur) {
+      const S = DATA.ssp_periods;
+      const margin = { top: 26, right: 26, bottom: 44, left: 56 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const x = d3.scalePoint().domain(S.periods.map(p => p.id)).range([0, innerW]).padding(0.45);
+      const y = d3.scaleLinear().domain([0, 4]).range([innerH, 0]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisLeft(y).ticks(8).tickSize(-innerW).tickFormat(''));
+      g.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(8).tickFormat(d => `+${d.toFixed(1)}`));
+      g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -42).attr('text-anchor', 'middle')
+        .attr('font-size', 10.5).attr('fill', COLORS.slate).text('臺灣平均溫度變化 (℃，相對 1995–2014)');
+
+      S.periods.forEach(p => {
+        g.append('text').attr('x', x(p.id)).attr('y', innerH + 18).attr('text-anchor', 'middle')
+          .attr('font-size', 12).attr('font-weight', 700).attr('fill', COLORS.ink).text(p.label);
+        g.append('text').attr('x', x(p.id)).attr('y', innerH + 33).attr('text-anchor', 'middle')
+          .attr('font-size', 10).attr('fill', COLORS.slate).text(p.years);
+      });
+
+      const [lo, hi] = S.short_range_all_ssp;
+      const band = g.append('g').style('cursor', 'pointer')
+        .on('mouseenter', e => showTooltip(e, `<div class="tt-title">短期（2021–2040）</div>四組 SSP 情境的區域平均增溫為 <b>${lo}–${hi}℃</b>（中位數），情境間差異不明顯。<div class="tt-note">原文以區間描述，未逐一列出各情境數值（圖 3.2.1，p.216）。</div>`))
+        .on('mousemove', moveTooltip).on('mouseleave', hideTooltip);
+      band.append('rect').attr('x', x('short') - 20).attr('width', 40).attr('rx', 6)
+        .attr('y', y(lo)).attr('height', 0)
+        .attr('fill', '#EDE7FB').attr('stroke', COLORS.proj).attr('stroke-dasharray', '3,2')
+        .transition().duration(dur).attr('y', y(hi)).attr('height', y(lo) - y(hi));
+      band.append('text').attr('x', x('short') + 28).attr('y', y((lo + hi) / 2) + 4).attr('font-size', 11).attr('font-weight', 700)
+        .attr('fill', COLORS.proj).text(`四情境 +${lo}～+${hi}℃`);
+      band.append('text').attr('x', x('short') + 28).attr('y', y((lo + hi) / 2) + 18).attr('font-size', 10)
+        .attr('fill', COLORS.slate).text('情境差異不明顯');
+
+      const lowS = S.series.find(s => s.ssp === 'SSP1-2.6');
+      const highS = S.series.find(s => s.ssp === 'SSP5-8.5');
+      const funnel = [[x('mid'), y(lowS.mid)], [x('long'), y(lowS.long)], [x('long'), y(highS.long)], [x('mid'), y(highS.mid)]];
+      g.append('path').attr('d', d3.line()(funnel) + 'Z').attr('fill', '#FDE2DF').attr('opacity', 0)
+        .transition().delay(dur * 0.6).duration(dur * 0.6).attr('opacity', 0.75);
+
+      const line = d3.line().x(d => x(d.k)).y(d => y(d.v));
+      S.series.forEach(s => {
+        const pts = [{ k: 'mid', v: s.mid }, { k: 'long', v: s.long }];
+        const path = g.append('path').datum(pts).attr('d', line).attr('fill', 'none')
+          .attr('stroke', SSP_COLORS[s.ssp]).attr('stroke-width', 3);
+        drawLine(path, dur);
+        g.selectAll(null).data(pts).join('circle')
+          .attr('cx', d => x(d.k)).attr('cy', d => y(d.v)).attr('r', 0)
+          .attr('fill', SSP_COLORS[s.ssp]).attr('stroke', '#FFFFFF').attr('stroke-width', 1.6)
+          .style('cursor', 'pointer')
+          .on('mouseenter', (e, d) => showTooltip(e, `<div class="tt-title">${s.ssp}｜${d.k === 'mid' ? '中期 2041–2060' : '長期 2081–2100'}</div>
+            <div class="tt-grid"><span class="tt-k">全臺平均增溫（中位數）</span><span class="tt-v">+${d.v.toFixed(1)}℃</span>
+            ${d.k === 'long' ? `<span class="tt-k">空間上可達</span><span class="tt-v">${s.ssp === 'SSP1-2.6' ? '約' : ''} ${S.spatial_long[s.ssp].toFixed(1)}℃</span>` : ''}</div>
+            <div class="tt-note">${s.ssp === 'SSP1-2.6' ? '長期維持中期增溫幅度：積極減碳可讓世紀末暖化與世紀中相仿。' : '排放最嚴重情境，長期暖化增長至 3.4℃；升溫以西北部最顯著。'}（${S.page}）</div>`))
+          .on('mousemove', moveTooltip).on('mouseleave', hideTooltip)
+          .transition().delay(dur * 0.5).duration(dur * 0.4).attr('r', 7);
+        pts.forEach(d => {
+          g.append('text').attr('x', x(d.k) + (d.k === 'long' ? 12 : -12)).attr('y', y(d.v) + 4)
+            .attr('text-anchor', d.k === 'long' ? 'start' : 'end')
+            .attr('font-size', 11.5).attr('font-weight', 700).attr('fill', SSP_COLORS[s.ssp])
+            .style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px')
+            .text(`${d.k === 'long' ? s.ssp + ' ' : ''}+${d.v.toFixed(1)}℃`);
+        });
+      });
+
+      [['mid', lowS.mid, highS.mid], ['long', lowS.long, highS.long]].forEach(([k, a, b]) => {
+        const bx = x(k) + (k === 'mid' ? 16 : -16);
+        const anchor = k === 'mid' ? 'start' : 'end';
+        const bg = g.append('g').attr('opacity', 0);
+        bg.append('path').attr('d', `M${bx},${y(a)} L${bx + (k === 'mid' ? 5 : -5)},${y(a)} L${bx + (k === 'mid' ? 5 : -5)},${y(b)} L${bx},${y(b)}`)
+          .attr('fill', 'none').attr('stroke', COLORS.warm).attr('stroke-width', 1.4);
+        bg.append('text').attr('x', bx + (k === 'mid' ? 9 : -9)).attr('y', y((a + b) / 2) + 4).attr('text-anchor', anchor)
+          .attr('font-size', 11).attr('font-weight', 700).attr('fill', COLORS.warm)
+          .text(`情境差 ${(b - a).toFixed(1)}℃`);
+        bg.transition().delay(dur).duration(dur * 0.5).attr('opacity', 1);
+      });
+
+      sideEl.innerHTML = `
+        <h3>情境分歧隨時間擴大</h3>
+        <div class="item proj"><b>短期</b>：四情境增溫 0.6–0.8℃，差異不明顯。</div>
+        <div class="item warm"><b>中期</b>：SSP1-2.6 +1℃、SSP5-8.5 +1.6℃，差距 0.6℃。</div>
+        <div class="item warm"><b>長期</b>：SSP1-2.6 維持 +1℃，SSP5-8.5 增至 +3.4℃，差距擴大為 2.4℃。</div>
+        <div class="item ocean"><b>空間</b>：升溫以臺灣西北部最顯著；長期空間上 SSP1-2.6 約 1.5℃、SSP5-8.5 可達 3.5℃（圖 3.2.2）。</div>
+        <div class="note">原文另列（p.214 註 1）：21 世紀末全球平均 +${S.global_vs_taiwan_long_footnote.global}℃、臺灣 +${S.global_vs_taiwan_long_footnote.taiwan}℃（基期 1995–2014）。</div>`;
+    }
+
+    /* ---------- ② GWL Taiwan vs global ---------- */
+    function renderGwl(svg, width, height, dur) {
+      const G = DATA.gwl;
+      const rows = G.levels.map((lv, i) => ({ lv, tw: G.taiwan[i], gl: G.global_since_baseline[i], diff: +(G.taiwan[i] - G.global_since_baseline[i]).toFixed(1) }));
+      const margin = { top: 30, right: 96, bottom: 40, left: 120 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const y = d3.scaleBand().domain(rows.map(r => r.lv)).range([0, innerH]).padding(0.35);
+      const x = d3.scaleLinear().domain([0, 3.6]).range([0, innerW]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(8).tickSize(innerH).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(x).ticks(8).tickFormat(d => `+${d.toFixed(1)}`));
+      g.append('text').attr('x', innerW / 2).attr('y', innerH + 32).attr('text-anchor', 'middle').attr('font-size', 10.5)
+        .attr('fill', COLORS.slate).text('相對基期 1995–2014（GWL 1℃）的增溫 (℃)');
+      g.append('text').attr('x', innerW + 10).attr('y', -12).attr('font-size', 10.5).attr('font-weight', 700)
+        .attr('fill', COLORS.muted).text('臺灣 − 全球');
+
+      const rg = g.selectAll('.gwl-row').data(rows).join('g').attr('class', 'gwl-row')
+        .attr('transform', d => `translate(0,${y(d.lv)})`).style('cursor', 'pointer')
+        .on('mouseenter', function(e, d) {
+          d3.select(this).select('.row-hl').attr('fill', '#F1F5F9');
+          showTooltip(e, `<div class="tt-title">GWL ${d.lv}℃（全球較工業革命前 +${d.lv}℃）</div>
+            <div class="tt-grid">
+              <span class="tt-k">臺灣增溫（模式中位數）</span><span class="tt-v">+${d.tw.toFixed(1)}℃</span>
+              <span class="tt-k">全球增溫（GWL − 1℃）</span><span class="tt-v">+${d.gl.toFixed(1)}℃</span>
+              <span class="tt-k">臺灣 − 全球</span><span class="tt-v">${signed(d.diff)}℃</span>
+            </div>
+            <div class="tt-note">${d.diff > 0 ? '臺灣相對升溫較全球平均大。' : '全球暖化幅度略大於臺灣。'}空間上北部增溫略大於南部（圖 3.2.3，p.218）。全球值依 GWL 定義推算。</div>`);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', function() { d3.select(this).select('.row-hl').attr('fill', 'transparent'); hideTooltip(); });
+
+      const bh = y.bandwidth();
+      rg.append('rect').attr('class', 'row-hl').attr('x', -margin.left + 6).attr('y', -6).attr('width', width - 12)
+        .attr('height', bh + 12).attr('rx', 6).attr('fill', 'transparent');
+      rg.append('text').attr('x', -12).attr('y', bh / 2 - 1).attr('text-anchor', 'end').attr('font-size', 13)
+        .attr('font-weight', 700).attr('fill', COLORS.ink).text(d => `GWL ${d.lv}℃`);
+      rg.append('text').attr('x', -12).attr('y', bh / 2 + 13).attr('text-anchor', 'end').attr('font-size', 9.5)
+        .attr('fill', COLORS.slate).text(d => `全球較基期 +${d.gl.toFixed(1)}℃`);
+
+      rg.append('line').attr('x1', d => x(d.gl)).attr('x2', d => x(d.gl)).attr('y1', bh / 2).attr('y2', bh / 2)
+        .attr('stroke', d => d.diff > 0 ? COLORS.warm : COLORS.ocean).attr('stroke-width', 4).attr('stroke-linecap', 'round')
+        .attr('opacity', 0.55)
+        .transition().delay(dur * 0.4).duration(dur).attr('x2', d => x(d.tw));
+      rg.append('circle').attr('cx', d => x(d.gl)).attr('cy', bh / 2).attr('r', 7)
+        .attr('fill', '#FFFFFF').attr('stroke', COLORS.slate).attr('stroke-width', 2.2);
+      rg.append('circle').attr('cx', d => x(d.gl)).attr('cy', bh / 2).attr('r', 7.5)
+        .attr('fill', COLORS.warm).attr('stroke', '#FFFFFF').attr('stroke-width', 1.5)
+        .transition().delay(dur * 0.4).duration(dur).ease(d3.easeCubicOut).attr('cx', d => x(d.tw));
+
+      rg.append('text').attr('x', d => x(Math.min(d.tw, d.gl)) - 12).attr('y', bh / 2 + 4).attr('text-anchor', 'end')
+        .attr('font-size', 10.5).attr('font-weight', 700)
+        .attr('fill', d => d.tw < d.gl ? COLORS.warm : COLORS.slate)
+        .text(d => d.tw < d.gl ? `臺灣 +${d.tw.toFixed(1)}` : `全球 +${d.gl.toFixed(1)}`);
+      rg.append('text').attr('x', d => x(Math.max(d.tw, d.gl)) + 12).attr('y', bh / 2 + 4).attr('text-anchor', 'start')
+        .attr('font-size', 10.5).attr('font-weight', 700)
+        .attr('fill', d => d.tw >= d.gl ? COLORS.warm : COLORS.slate)
+        .text(d => d.tw >= d.gl ? `臺灣 +${d.tw.toFixed(1)}` : `全球 +${d.gl.toFixed(1)}`);
+
+      const badge = rg.append('g').attr('transform', `translate(${innerW + 10},${bh / 2 - 11})`);
+      badge.append('rect').attr('width', 70).attr('height', 22).attr('rx', 6)
+        .attr('fill', d => d.diff > 0 ? '#FDF2F1' : '#EBF3FA').attr('stroke', d => d.diff > 0 ? '#F5C6C2' : '#CBE0F5');
+      badge.append('text').attr('x', 35).attr('y', 15).attr('text-anchor', 'middle').attr('font-size', 11).attr('font-weight', 700)
+        .attr('fill', d => d.diff > 0 ? COLORS.warm : COLORS.ocean).text(d => `${signed(d.diff)}℃`);
+
+      sideEl.innerHTML = `
+        <h3>全球暖化程度（GWL）</h3>
+        <div class="item proj">GWL 是全球地表平均溫度<b>相對工業革命前</b>的增溫。基期 1995–2014 約對應 <b>GWL 1℃</b>，因此全球相對基期的增溫＝GWL − 1℃。</div>
+        <div class="item warm"><b>GWL 1.5、2℃</b>：臺灣增溫 0.6、1.1℃，略<b>大於</b>全球。</div>
+        <div class="item ocean"><b>GWL 3、4℃</b>：臺灣增溫 1.9、2.7℃，全球暖化反而<b>略大於</b>臺灣。</div>
+        <div class="item teal"><b>空間</b>：北部增溫幅度略大於南部（圖 3.2.3c）。</div>
+        <div class="note">以 GWL 截取資料，可降低模式氣候敏感度差異造成的推估分歧（p.209）。</div>`;
+    }
+
+    /* ---------- ③ Season length ---------- */
+    function renderSeason(svg, width, height, dur) {
+      const SL = DATA.season_length;
+      const rows = SL.rows;
+      const margin = { top: 30, right: 16, bottom: 36, left: 128 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const y = d3.scaleBand().domain(rows.map(r => r.id)).range([0, innerH]).paddingInner(0.32).paddingOuter(0.12);
+      const x = d3.scaleLinear().domain([-135, 235]).range([0, innerW]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      const defs = svg.append('defs');
+      [['hatchWarm', '#C0392B'], ['hatchOcean', '#0F4C81']].forEach(([id, c]) => {
+        const p = defs.append('pattern').attr('id', id).attr('patternUnits', 'userSpaceOnUse').attr('width', 6).attr('height', 6)
+          .attr('patternTransform', 'rotate(45)');
+        p.append('rect').attr('width', 6).attr('height', 6).attr('fill', c).attr('opacity', 0.18);
+        p.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 6).attr('stroke', c).attr('stroke-width', 2.2).attr('opacity', 0.65);
+      });
+
+      const obsRows = rows.filter(r => r.group === 'obs');
+      const projRows = rows.filter(r => r.group === 'proj');
+      const grpBox = (list, fill, label, color) => {
+        const top = y(list[0].id) - 6;
+        const bottom = y(list[list.length - 1].id) + y.bandwidth() + 6;
+        g.append('rect').attr('x', -margin.left + 4).attr('y', top).attr('width', width - 8).attr('height', bottom - top)
+          .attr('rx', 8).attr('fill', fill);
+        g.append('text').attr('x', -margin.left + 12).attr('y', top + 13).attr('font-size', 10).attr('font-weight', 700)
+          .attr('fill', color).text(label);
+      };
+      grpBox(obsRows, '#EEF8F5', '歷史觀測', COLORS.teal);
+      grpBox(projRows, '#F6F2FF', '未來推估', COLORS.proj);
+
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).tickValues([-120, -90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210]).tickSize(innerH).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(x).tickValues([-120, -90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210]).tickFormat(d => Math.abs(d)));
+      g.append('text').attr('x', x(0)).attr('y', innerH + 30).attr('text-anchor', 'middle').attr('font-size', 10.5)
+        .attr('fill', COLORS.slate).text('季節長度（天）');
+      g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', -6).attr('y2', innerH).attr('stroke', '#334155').attr('stroke-width', 1.6);
+      g.append('text').attr('x', x(0) - 10).attr('y', -12).attr('text-anchor', 'end').attr('font-size', 11).attr('font-weight', 700)
+        .attr('fill', COLORS.ocean).text('← 冬季天數');
+      g.append('text').attr('x', x(0) + 10).attr('y', -12).attr('text-anchor', 'start').attr('font-size', 11).attr('font-weight', 700)
+        .attr('fill', COLORS.warm).text('夏季天數 →');
+
+      [[150, '夏季 150 天', COLORS.warm], [-30, '冬季 30 天', COLORS.ocean]].forEach(([v, t, c]) => {
+        g.append('line').attr('x1', x(v)).attr('x2', x(v)).attr('y1', -4).attr('y2', innerH).attr('stroke', c)
+          .attr('stroke-dasharray', '4,3').attr('stroke-width', 1.2).attr('opacity', 0.7);
+        g.append('text').attr('x', x(v) + (v > 0 ? 4 : -4)).attr('y', innerH + 30).attr('text-anchor', v > 0 ? 'start' : 'end')
+          .attr('font-size', 9.5).attr('fill', c).attr('font-weight', 700).text(`┆ ${t}參考線`);
+      });
+
+      const bh = y.bandwidth();
+      const rg = g.selectAll('.season-row').data(rows).join('g').attr('class', 'season-row')
+        .attr('transform', d => `translate(0,${y(d.id)})`).style('cursor', 'pointer')
+        .on('mouseenter', function(e, d) {
+          d3.select(this).select('.row-hl').attr('fill', 'rgba(255,255,255,0.75)');
+          showTooltip(e, `<div class="tt-title">${d.label}｜${d.sub}</div>
+            <div class="tt-grid">
+              <span class="tt-k">夏季長度</span><span class="tt-v">${d.summer.text}</span>
+              <span class="tt-k">冬季長度</span><span class="tt-v">${d.winter.text}</span>
+              ${d.milestone ? `<span class="tt-k">關鍵時間點</span><span class="tt-v">${d.milestone}</span>` : ''}
+            </div>
+            <div class="tt-note">${d.group === 'obs' ? '歷史觀測（6 個百年測站，' : '未來推估（CMIP6 系集，'}${d.page}）。${SL.month_to_day_note}。</div>`);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', function() { d3.select(this).select('.row-hl').attr('fill', 'transparent'); hideTooltip(); });
+
+      rg.append('rect').attr('class', 'row-hl').attr('x', -margin.left + 8).attr('y', -3).attr('width', width - 16)
+        .attr('height', bh + 6).attr('rx', 5).attr('fill', 'transparent');
+      rg.append('text').attr('x', -12).attr('y', bh / 2 + 1).attr('text-anchor', 'end').attr('font-size', 12.5).attr('font-weight', 700)
+        .attr('fill', d => SSP_COLORS[d.label] || COLORS.ink).text(d => d.label);
+      rg.append('text').attr('x', -12).attr('y', bh / 2 + 14).attr('text-anchor', 'end').attr('font-size', 9.3)
+        .attr('fill', COLORS.slate).text(d => d.sub);
+
+      const barH = Math.max(12, Math.min(22, bh - 6));
+      const by = (bh - barH) / 2;
+
+      function drawSide(sel, side) {
+        const sign = side === 'summer' ? 1 : -1;
+        const color = side === 'summer' ? COLORS.warm : COLORS.ocean;
+        const hatch = side === 'summer' ? 'url(#hatchWarm)' : 'url(#hatchOcean)';
+        sel.each(function(d) {
+          const v = d[side];
+          const s = d3.select(this);
+          const solid = v.kind === 'range' ? v.min : v.value;
+          if (v.kind === 'zero') {
+            s.append('text').attr('x', x(0) - 8).attr('y', bh / 2 + 4).attr('text-anchor', 'end')
+              .attr('font-size', 11).attr('font-weight', 700).attr('fill', color).text('✕ 0 天（已無冬季）');
+            return;
+          }
+          const x0 = x(0);
+          const x1 = x(sign * solid);
+          s.append('rect').attr('y', by).attr('height', barH).attr('rx', 3).attr('fill', color).attr('fill-opacity', 0.88)
+            .attr('x', x0).attr('width', 0)
+            .transition().duration(dur).ease(d3.easeCubicOut)
+            .attr('x', Math.min(x0, x1)).attr('width', Math.abs(x1 - x0));
+          let tip = x1;
+          if (v.kind === 'range') {
+            const x2 = x(sign * v.max);
+            s.append('rect').attr('y', by).attr('height', barH).attr('fill', hatch).attr('stroke', color).attr('stroke-width', 0.8)
+              .attr('x', Math.min(x1, x2)).attr('width', 0).attr('opacity', 0)
+              .transition().delay(dur).duration(dur * 0.5)
+              .attr('opacity', 1).attr('width', Math.abs(x2 - x1)).attr('x', Math.min(x1, x2));
+            tip = x2;
+          }
+          if (v.kind === 'lower_bound') {
+            const ax = x1 + sign * 3;
+            s.append('path').attr('d', `M${ax},${by - 2} L${ax + sign * 11},${by + barH / 2} L${ax},${by + barH + 2} Z`)
+              .attr('fill', color).attr('opacity', 0).transition().delay(dur).duration(dur * 0.4).attr('opacity', 0.9);
+            tip = ax + sign * 11;
+          }
+          const prefix = v.kind === 'approx' ? '≈ ' : v.kind === 'lower_bound' ? '＞ ' : '';
+          const days = v.kind === 'range' ? `${v.min}–${v.max}` : `${v.value}`;
+          const extra = v.text.includes('月') ? `（${v.text}）` : v.kind === 'lower_bound' ? '（持續增加）' : '';
+          const label = `${prefix}${days} 天${extra}`;
+          const inside = sign < 0 && Math.abs(tip - x0) > 150;
+          s.append('text').attr('x', inside ? x0 - 8 : tip + sign * 6).attr('y', bh / 2 + 4)
+            .attr('text-anchor', (sign > 0 || inside) ? (inside ? 'end' : 'start') : 'end')
+            .attr('font-size', 10.5).attr('font-weight', 700).attr('fill', inside ? '#FFFFFF' : color)
+            .style('paint-order', inside ? null : 'stroke').style('stroke', inside ? null : '#FFFFFF').style('stroke-width', inside ? null : '3px')
+            .text(label);
+        });
+      }
+      drawSide(rg, 'winter');
+      drawSide(rg, 'summer');
+
+      sideEl.innerHTML = `
+        <h3>夏長冬短將持續加劇</h3>
+        <div class="item teal"><b>過去百年（第二章）</b>：夏季由約 2 個月增至 4–5 個月，冬季由 3 個多月縮至 1–2 個月。</div>
+        <div class="item proj"><b>SSP1-2.6</b>：夏季 2040 年後穩定約 150 天、冬季 2050 年後穩定約 45 天。</div>
+        <div class="item warm"><b>冬季消失</b>：SSP5-8.5 於 <b>2060 年</b>；SSP2-4.5、SSP3-7.0 於 <b>2080–2090 年間</b>。</div>
+        <div class="item warm"><b>SSP5-8.5 世紀末</b>：夏季近 7 個月、幾乎無冬季，氣候更接近熱帶國家。</div>
+        <div class="note">${SL.method_note}</div>`;
+    }
+
+    const VIEWS = {
+      ssp: {
+        render: renderSsp,
+        subtitle: 'CMIP6 統計降尺度 4 組 SSP 情境｜全臺平均溫度變化中位數（20 年滑動平均，相對 1995–2014）',
+        legend: () => `<span class="legend-item"><span class="swatch" style="background:${SSP_COLORS['SSP1-2.6']}"></span>SSP1-2.6（低排放）</span>
+          <span class="legend-item"><span class="swatch" style="background:${SSP_COLORS['SSP5-8.5']}"></span>SSP5-8.5（高排放）</span>
+          <span class="legend-item"><span class="swatch" style="background:#EDE7FB;border:1px dashed #7C3AED"></span>短期四情境區間</span>
+          <span class="legend-item"><span class="swatch" style="background:#FDE2DF"></span>情境分歧範圍</span>`,
+        caveat: '註：原文未個別列出 SSP2-4.5、SSP3-7.0 的全臺平均數值，故不繪製。',
+        source: '來源：國家氣候變遷科學報告 2024 第三章圖 3.2.1–3.2.2（p.216–217）'
+      },
+      gwl: {
+        render: renderGwl,
+        subtitle: '全球暖化程度 GWL 1.5–4℃ 時臺灣年平均溫度變化（模式中位數）vs. 全球相對基期增溫（GWL − 1℃）',
+        legend: () => `<span class="legend-item"><span class="swatch" style="background:${COLORS.warm};border-radius:50%"></span>臺灣增溫（模式中位數）</span>
+          <span class="legend-item"><span class="swatch" style="background:#FFF;border:2px solid ${COLORS.slate};border-radius:50%"></span>全球增溫（GWL − 1℃）</span>
+          <span class="legend-item"><span class="swatch" style="background:#FDF2F1;border:1px solid #F5C6C2"></span>臺灣較全球大</span>
+          <span class="legend-item"><span class="swatch" style="background:#EBF3FA;border:1px solid #CBE0F5"></span>全球較臺灣大</span>`,
+        caveat: '註：全球增溫依 GWL 定義推算（基期 1995–2014 ≈ GWL 1℃），非原文獨立欄位。',
+        source: '來源：國家氣候變遷科學報告 2024 第三章圖 3.2.3（p.218）'
+      },
+      season: {
+        render: renderSeason,
+        subtitle: '夏季／冬季長度：第二章百年測站觀測 → 第三章 CMIP6 未來推估（門檻：歷史模擬 1961–1990）',
+        legend: () => `<span class="legend-item"><span class="swatch" style="background:${COLORS.warm}"></span>夏季天數</span>
+          <span class="legend-item"><span class="swatch" style="background:${COLORS.ocean}"></span>冬季天數</span>
+          <span class="legend-item"><span class="swatch" style="background:#F4D4D0;border:1px solid ${COLORS.warm}"></span>斜線＝區間（如 4–5 個月）</span>
+          <span class="legend-item">▶ 箭頭＝下限（持續增加）</span>
+          <span class="legend-item">≈ 原文約略值</span>`,
+        caveat: '註：月數以每月約 30 天概算；觀測與推估方法不同，僅供趨勢對照。',
+        source: '來源：第三章圖 3.2.4–3.2.6（p.219–221）；觀測列引用第二章 p.147–148'
+      }
+    };
+
+    function render(animate = true) {
+      hideTooltip();
+      const v = VIEWS[state.view];
+      subtitleEl.textContent = v.subtitle;
+      legendEl.innerHTML = v.legend();
+      caveatEl.textContent = v.caveat;
+      sourceEl.textContent = v.source;
+      const rect = vizEl.getBoundingClientRect();
+      const width = Math.max(440, rect.width);
+      const height = Math.max(260, rect.height);
+      const root = d3.select(vizEl);
+      root.selectAll('*').remove();
+      const svg = root.append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMid meet');
+      v.render(svg, width, height, animate ? 750 : 0);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (state.view === btn.dataset.view) return;
+      state.view = btn.dataset.view;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.view === state.view;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      render(true);
+    }));
+    document.getElementById('replayBtn').addEventListener('click', () => render(true));
+
+    let resizeRaf = null;
+    let firstObserve = true;
+    new ResizeObserver(() => {
+      if (firstObserve) { firstObserve = false; return; }
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => render(false));
+    }).observe(vizEl);
+
+    render(true);
+  </script>
+</body>
+</html>

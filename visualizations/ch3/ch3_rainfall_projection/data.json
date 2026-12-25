@@ -1,0 +1,43 @@
+{
+  "baseline": "1995–2014",
+  "annual": {
+    "rows": [
+      {"id": "g15", "label": "GWL 1.5℃", "region": "全臺", "kind": "point", "value": 1.6, "stat": "系集平均", "color": "g15", "page": "p.223"},
+      {"id": "g20", "label": "GWL 2℃", "region": "全臺", "kind": "point", "value": 2.6, "stat": "系集平均", "color": "g20", "page": "p.223"},
+      {"id": "g30", "label": "GWL 3℃", "region": "全臺", "kind": "point", "value": 5.3, "stat": "系集平均", "color": "g30", "page": "p.223"},
+      {"id": "g40", "label": "GWL 4℃", "region": "全臺", "kind": "point", "value": 14, "stat": "系集平均", "color": "g40", "page": "p.223"},
+      {"id": "g40sw", "label": "GWL 4℃", "region": "西南部", "kind": "lower_bound", "value": 30, "stat": "模式中位數空間分布", "agreement": "high", "color": "g40", "page": "p.223"},
+      {"id": "ssp585", "label": "SSP5-8.5 長期", "region": "全臺", "kind": "range", "value": 15, "min": -6, "max": 83, "stat": "模式平均約 15%；5–95% 模式範圍", "color": "ssp585", "page": "p.222–223"},
+      {"id": "ssp585wet", "label": "SSP5-8.5 長期", "region": "濕季（5–10 月）", "kind": "lower_bound", "value": 20, "stat": "平均值與中位數皆 > 20%", "color": "ssp585", "page": "p.226"}
+    ],
+    "note": "降雨變化率＝（未來 − 基期）／基期。SSP5-8.5 長期為 2081–2100 年。"
+  },
+  "seasonal": [
+    {"id": "dry34", "season": "乾季（11–4 月）", "region": "東北部與東部", "gwl": "GWL 3–4℃", "color": "g34", "kind": "range", "min": -15, "max": -10, "agreement": "high", "page": "p.227"},
+    {"id": "win34", "season": "冬季（12–1 月）", "region": "北部與東北部", "gwl": "GWL 3–4℃", "color": "g34", "kind": "point", "value": -15, "agreement": "na", "page": "p.229"},
+    {"id": "wet152", "season": "濕季（5–10 月）", "region": "全臺", "gwl": "GWL 1.5–2℃", "color": "g15", "kind": "range", "min": 0, "max": 5, "agreement": "low", "page": "p.227"},
+    {"id": "wet3", "season": "濕季（5–10 月）", "region": "全臺", "gwl": "GWL 3℃", "color": "g30", "kind": "range", "min": 5, "max": 15, "agreement": "na", "page": "p.227"},
+    {"id": "wet4", "season": "濕季（5–10 月）", "region": "中南部沿海、澎湖、臺東", "gwl": "GWL 4℃", "color": "g40", "kind": "lower_bound", "value": 30, "agreement": "high", "page": "p.227"},
+    {"id": "mei1", "season": "梅雨季（5–6 月）", "region": "西部平地", "gwl": "升溫序列 ①", "color": "seq", "kind": "range", "min": -4, "max": 4, "agreement": "low", "page": "p.230"},
+    {"id": "mei2", "season": "梅雨季（5–6 月）", "region": "西部平地", "gwl": "升溫序列 ②", "color": "seq", "kind": "range", "min": 12, "max": 16, "agreement": "low", "page": "p.230"},
+    {"id": "mei4", "season": "梅雨季（5–6 月）", "region": "西部平地", "gwl": "GWL 4℃", "color": "g40", "kind": "lower_bound", "value": 28, "agreement": "high", "page": "p.230"},
+    {"id": "typ3", "season": "颱風季（7–9 月）", "region": "西部平地", "gwl": "GWL 3℃", "color": "g30", "kind": "range", "min": 10, "max": 20, "agreement": "high", "page": "p.230"},
+    {"id": "typ4", "season": "颱風季（7–9 月）", "region": "西部平地", "gwl": "GWL 4℃", "color": "g40", "kind": "lower_bound", "value": 40, "agreement": "high", "page": "p.230"}
+  ],
+  "seasonal_notes": {
+    "meiyu": "原文：梅雨季西部平地隨 GWL 由 1.5℃ 升溫至 4℃，降雨變化比例依序由 -4%–4%（低一致性）、12%–16%（低一致性）增加至 28% 以上（高一致性）。原文未逐一對應各 GWL，故以升溫序列 ①②③ 呈現。",
+    "typhoon_season": "多數 CMIP6 模式解析度不足以解析颱風活動，颱風季推估仍有相當不確定性（p.231）。",
+    "consensus": "GWL ≥ 3℃ 時有 75% 以上模式呈現「乾季越乾、濕季越濕」（p.227）。"
+  },
+  "return_period": {
+    "unit": "mm",
+    "levels": [
+      {"id": "gwl1", "label": "GWL 1℃（基期 1995–2014）", "rv10": 350, "rv50": 485, "models": null},
+      {"id": "gwl2", "label": "GWL 2℃", "rv10": 407, "rv10_pct": 16, "rv50": 581, "rv50_pct": 20, "models": 99},
+      {"id": "gwl4", "label": "GWL 4℃", "rv10": 468, "rv10_pct": 34, "rv50": 673, "rv50_pct": 39, "models": 31}
+    ],
+    "insight": "GWL 4℃ 的 rv10（468 mm）已接近基期 rv50（485 mm）：現今 50 年一遇的一日暴雨，暖化 4℃ 時約 10 年就發生一次。",
+    "page": "p.249（圖 3.5.16–3.5.17）"
+  },
+  "source": "國家氣候變遷科學報告 2024 第三章 3.3 節與 3.5.2 節（p.222–231、p.247–249）"
+}

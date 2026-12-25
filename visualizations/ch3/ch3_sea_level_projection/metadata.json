@@ -1,0 +1,13 @@
+{
+  "id": "ch3_sea_level_projection",
+  "title": "臺灣周遭海平面 21 世紀末上升推估（基隆、高雄 vs. 全球平均）",
+  "chapter": "ch3",
+  "topics": ["sea_level_projection", "sea_level_rise", "ssp_scenarios", "thermal_expansion"],
+  "format": "d3-html",
+  "entrypoint": "index.html",
+  "height": 560,
+  "source": "國家氣候變遷科學報告 2024 第三章 3.4 節（p.232，引用 IPCC AR6 Sea Level Projection Tool）",
+  "source_url": "https://tccip.ncdr.nat.gov.tw/",
+  "unit": "m",
+  "draft": false
+}

@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺灣未來降雨推估：年雨量不確定性、乾濕季兩極化與重現期暴雨</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+      --proj: #7C3AED;
+      --proj-soft: #F3EEFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 580px; overflow: hidden;
+      background: var(--bg); color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%; width: 100%; display: flex; flex-direction: column;
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 10px;
+      position: relative; overflow: hidden;
+    }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ocean); line-height: 1.25; }
+    .title-group .subtitle { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .badge-pill {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--proj); background: var(--proj-soft);
+      border: 1px solid #DDD0FB; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 9px; margin-bottom: 8px; flex-shrink: 0;
+    }
+    .tabs { display: flex; gap: 4px; }
+    .tab-btn {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+    .play-btn {
+      appearance: none; border: 1px solid #CBD5E1; background: #FFFFFF; color: var(--ocean);
+      font-family: inherit; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .play-btn:hover { background: var(--ocean-soft); }
+
+    .body-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .viz-panel { flex: 1; min-width: 0; position: relative; }
+    .viz-panel svg { width: 100%; height: 100%; display: block; }
+    .side-card {
+      width: 25%; min-width: 190px; max-width: 255px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 11px; font-size: 11px; line-height: 1.5; color: var(--muted); overflow: hidden;
+    }
+    .side-card h3 { margin: 0 0 6px; font-size: 12px; color: var(--ocean); }
+    .side-card .item { margin-bottom: 6px; padding-left: 8px; border-left: 3px solid #CBD5E1; }
+    .side-card .item b { color: var(--ink); }
+    .side-card .item.warm { border-left-color: var(--warm); }
+    .side-card .item.ocean { border-left-color: var(--ocean); }
+    .side-card .item.teal { border-left-color: var(--teal); }
+    .side-card .item.proj { border-left-color: var(--proj); }
+    .side-card .note { font-size: 10px; color: var(--slate); margin-top: 4px; }
+
+    .legend-footer {
+      flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--slate);
+    }
+    .legend-items { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .swatch { width: 11px; height: 9px; border-radius: 2px; display: inline-block; }
+    .source-note { font-size: 9.8px; color: var(--slate); line-height: 1.35; display: flex; justify-content: space-between; gap: 8px; }
+    .caveat { color: #9A3412; font-weight: 600; }
+
+    .tooltip {
+      position: absolute; pointer-events: none; opacity: 0; background: rgba(15, 23, 42, 0.95); color: #F8FAFC;
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45; max-width: 300px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25); transition: opacity 0.1s ease; z-index: 25;
+    }
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid { display: grid; grid-template-columns: auto auto; gap: 1px 12px; font-variant-numeric: tabular-nums; }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-note { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1; font-size: 10px; }
+
+    .axis text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .title-group h1 { font-size: 14.5px; }
+      .side-card { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>臺灣未來降雨推估：年雨量不確定性、乾濕季兩極化與重現期暴雨</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill">未來推估｜基準 1995–2014</span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="主題切換">
+        <button class="tab-btn active" data-view="annual" role="tab" aria-selected="true">① 年雨量：訊號 vs. 不確定性</button>
+        <button class="tab-btn" data-view="seasonal" role="tab" aria-selected="false">② 乾季越乾、濕季越濕</button>
+        <button class="tab-btn" data-view="return" role="tab" aria-selected="false">③ 重現期暴雨</button>
+      </div>
+      <button class="play-btn" id="replayBtn" title="重新播放目前分頁的動畫">▶ 重播動畫</button>
+    </div>
+
+    <div class="body-split">
+      <div class="viz-panel" id="vizPanel"></div>
+      <div class="side-card" id="sideCard"></div>
+    </div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="caveat" id="caveatText"></span>
+        <span id="sourceText"></span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    const DATA = {
+      "baseline": "1995–2014",
+      "annual": {
+        "rows": [
+          {
+            "id": "g15",
+            "label": "GWL 1.5℃",
+            "region": "全臺",
+            "kind": "point",
+            "value": 1.6,
+            "stat": "系集平均",
+            "color": "g15",
+            "page": "p.223"
+          },
+          {
+            "id": "g20",
+            "label": "GWL 2℃",
+            "region": "全臺",
+            "kind": "point",
+            "value": 2.6,
+            "stat": "系集平均",
+            "color": "g20",
+            "page": "p.223"
+          },
+          {
+            "id": "g30",
+            "label": "GWL 3℃",
+            "region": "全臺",
+            "kind": "point",
+            "value": 5.3,
+            "stat": "系集平均",
+            "color": "g30",
+            "page": "p.223"
+          },
+          {
+            "id": "g40",
+            "label": "GWL 4℃",
+            "region": "全臺",
+            "kind": "point",
+            "value": 14,
+            "stat": "系集平均",
+            "color": "g40",
+            "page": "p.223"
+          },
+          {
+            "id": "g40sw",
+            "label": "GWL 4℃",
+            "region": "西南部",
+            "kind": "lower_bound",
+            "value": 30,
+            "stat": "模式中位數空間分布",
+            "agreement": "high",
+            "color": "g40",
+            "page": "p.223"
+          },
+          {
+            "id": "ssp585",
+            "label": "SSP5-8.5 長期",
+            "region": "全臺",
+            "kind": "range",
+            "value": 15,
+            "min": -6,
+            "max": 83,
+            "stat": "模式平均約 15%；5–95% 模式範圍",
+            "color": "ssp585",
+            "page": "p.222–223"
+          },
+          {
+            "id": "ssp585wet",
+            "label": "SSP5-8.5 長期",
+            "region": "濕季（5–10 月）",
+            "kind": "lower_bound",
+            "value": 20,
+            "stat": "平均值與中位數皆 > 20%",
+            "color": "ssp585",
+            "page": "p.226"
+          }
+        ],
+        "note": "降雨變化率＝（未來 − 基期）／基期。SSP5-8.5 長期為 2081–2100 年。"
+      },
+      "seasonal": [
+        {
+          "id": "dry34",
+          "season": "乾季（11–4 月）",
+          "region": "東北部與東部",
+          "gwl": "GWL 3–4℃",
+          "color": "g34",
+          "kind": "range",
+          "min": -15,
+          "max": -10,
+          "agreement": "high",
+          "page": "p.227"
+        },
+        {
+          "id": "win34",
+          "season": "冬季（12–1 月）",
+          "region": "北部與東北部",
+          "gwl": "GWL 3–4℃",
+          "color": "g34",
+          "kind": "point",
+          "value": -15,
+          "agreement": "na",
+          "page": "p.229"
+        },
+        {
+          "id": "wet152",
+          "season": "濕季（5–10 月）",
+          "region": "全臺",
+          "gwl": "GWL 1.5–2℃",
+          "color": "g15",
+          "kind": "range",
+          "min": 0,
+          "max": 5,
+          "agreement": "low",
+          "page": "p.227"
+        },
+        {
+          "id": "wet3",
+          "season": "濕季（5–10 月）",
+          "region": "全臺",
+          "gwl": "GWL 3℃",
+          "color": "g30",
+          "kind": "range",
+          "min": 5,
+          "max": 15,
+          "agreement": "na",
+          "page": "p.227"
+        },
+        {
+          "id": "wet4",
+          "season": "濕季（5–10 月）",
+          "region": "中南部沿海、澎湖、臺東",
+          "gwl": "GWL 4℃",
+          "color": "g40",
+          "kind": "lower_bound",
+          "value": 30,
+          "agreement": "high",
+          "page": "p.227"
+        },
+        {
+          "id": "mei1",
+          "season": "梅雨季（5–6 月）",
+          "region": "西部平地",
+          "gwl": "升溫序列 ①",
+          "color": "seq",
+          "kind": "range",
+          "min": -4,
+          "max": 4,
+          "agreement": "low",
+          "page": "p.230"
+        },
+        {
+          "id": "mei2",
+          "season": "梅雨季（5–6 月）",
+          "region": "西部平地",
+          "gwl": "升溫序列 ②",
+          "color": "seq",
+          "kind": "range",
+          "min": 12,
+          "max": 16,
+          "agreement": "low",
+          "page": "p.230"
+        },
+        {
+          "id": "mei4",
+          "season": "梅雨季（5–6 月）",
+          "region": "西部平地",
+          "gwl": "GWL 4℃",
+          "color": "g40",
+          "kind": "lower_bound",
+          "value": 28,
+          "agreement": "high",
+          "page": "p.230"
+        },
+        {
+          "id": "typ3",
+          "season": "颱風季（7–9 月）",
+          "region": "西部平地",
+          "gwl": "GWL 3℃",
+          "color": "g30",
+          "kind": "range",
+          "min": 10,
+          "max": 20,
+          "agreement": "high",
+          "page": "p.230"
+        },
+        {
+          "id": "typ4",
+          "season": "颱風季（7–9 月）",
+          "region": "西部平地",
+          "gwl": "GWL 4℃",
+          "color": "g40",
+          "kind": "lower_bound",
+          "value": 40,
+          "agreement": "high",
+          "page": "p.230"
+        }
+      ],
+      "seasonal_notes": {
+        "meiyu": "原文：梅雨季西部平地隨 GWL 由 1.5℃ 升溫至 4℃，降雨變化比例依序由 -4%–4%（低一致性）、12%–16%（低一致性）增加至 28% 以上（高一致性）。原文未逐一對應各 GWL，故以升溫序列 ①②③ 呈現。",
+        "typhoon_season": "多數 CMIP6 模式解析度不足以解析颱風活動，颱風季推估仍有相當不確定性（p.231）。",
+        "consensus": "GWL ≥ 3℃ 時有 75% 以上模式呈現「乾季越乾、濕季越濕」（p.227）。"
+      },
+      "return_period": {
+        "unit": "mm",
+        "levels": [
+          {
+            "id": "gwl1",
+            "label": "GWL 1℃（基期 1995–2014）",
+            "rv10": 350,
+            "rv50": 485,
+            "models": null
+          },
+          {
+            "id": "gwl2",
+            "label": "GWL 2℃",
+            "rv10": 407,
+            "rv10_pct": 16,
+            "rv50": 581,
+            "rv50_pct": 20,
+            "models": 99
+          },
+          {
+            "id": "gwl4",
+            "label": "GWL 4℃",
+            "rv10": 468,
+            "rv10_pct": 34,
+            "rv50": 673,
+            "rv50_pct": 39,
+            "models": 31
+          }
+        ],
+        "insight": "GWL 4℃ 的 rv10（468 mm）已接近基期 rv50（485 mm）：現今 50 年一遇的一日暴雨，暖化 4℃ 時約 10 年就發生一次。",
+        "page": "p.249（圖 3.5.16–3.5.17）"
+      },
+      "source": "國家氣候變遷科學報告 2024 第三章 3.3 節與 3.5.2 節（p.222–231、p.247–249）"
+    };
+
+    const PALETTE = {
+      g15: '#F59E0B', g20: '#EA580C', g30: '#DC2626', g34: '#B91C1C', g40: '#7F1D1D',
+      ssp585: '#951B1E', seq: '#94A3B8', gwl1: '#64748B', gwl2: '#EA580C', gwl4: '#7F1D1D'
+    };
+    const COLORS = { ocean: '#0F4C81', warm: '#C0392B', teal: '#16A085', slate: '#64748B', ink: '#0F172A', muted: '#475569' };
+
+    const state = { view: 'annual' };
+
+    const shellEl = document.getElementById('appShell');
+    const vizEl = document.getElementById('vizPanel');
+    const sideEl = document.getElementById('sideCard');
+    const subtitleEl = document.getElementById('subtitleText');
+    const legendEl = document.getElementById('legendItems');
+    const caveatEl = document.getElementById('caveatText');
+    const sourceEl = document.getElementById('sourceText');
+    const tooltipEl = document.getElementById('tooltip');
+
+    const pct = v => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}%`;
+    const AGREE = { high: '高模式一致性', low: '低模式一致性', na: '原文未註明一致性' };
+
+    function showTooltip(event, html) {
+      tooltipEl.innerHTML = html;
+      tooltipEl.style.opacity = '1';
+      moveTooltip(event);
+    }
+    function moveTooltip(event) {
+      const shellRect = shellEl.getBoundingClientRect();
+      const ttRect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - shellRect.left + 12;
+      let top = event.clientY - shellRect.top - 10;
+      if (left + ttRect.width > shellRect.width - 8) left = event.clientX - shellRect.left - ttRect.width - 12;
+      if (top + ttRect.height > shellRect.height - 8) top = shellRect.height - ttRect.height - 8;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+    function hideTooltip() { tooltipEl.style.opacity = '0'; }
+
+    function rowHover(sel, html) {
+      sel.style('cursor', 'pointer')
+        .on('mouseenter', function(e, d) { d3.select(this).select('.row-hl').attr('fill', '#F1F5F9'); showTooltip(e, html(d)); })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', function() { d3.select(this).select('.row-hl').attr('fill', 'transparent'); hideTooltip(); });
+    }
+
+    function zeroAxis(g, x, innerH) {
+      g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', -6).attr('y2', innerH).attr('stroke', '#334155').attr('stroke-width', 1.5);
+      g.append('text').attr('x', x(0) - 8).attr('y', -12).attr('text-anchor', 'end').attr('font-size', 10.5).attr('font-weight', 700)
+        .attr('fill', COLORS.ocean).text('← 降雨減少');
+      g.append('text').attr('x', x(0) + 8).attr('y', -12).attr('text-anchor', 'start').attr('font-size', 10.5).attr('font-weight', 700)
+        .attr('fill', COLORS.warm).text('降雨增加 →');
+    }
+
+    function lowerBoundArrow(g, x0, cy, color, h, opacity = 1) {
+      g.append('path').attr('d', `M${x0},${cy - h / 2 - 2} L${x0 + 11},${cy} L${x0},${cy + h / 2 + 2} Z`).attr('fill', color).attr('opacity', opacity);
+    }
+
+    /* ---------- ① Annual ---------- */
+    function renderAnnual(svg, width, height, dur) {
+      const rows = DATA.annual.rows;
+      const margin = { top: 30, right: 22, bottom: 36, left: 138 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const y = d3.scaleBand().domain(rows.map(r => r.id)).range([0, innerH]).padding(0.3);
+      const x = d3.scaleLinear().domain([-10, 95]).range([0, innerW]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(10).tickSize(innerH).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(10).tickFormat(v => `${v > 0 ? '+' : ''}${v}%`));
+      g.append('text').attr('x', innerW / 2).attr('y', innerH + 30).attr('text-anchor', 'middle').attr('font-size', 10.5)
+        .attr('fill', COLORS.slate).text('年（或季）降雨變化率 (%，相對 1995–2014)');
+      zeroAxis(g, x, innerH);
+
+      const sep = y('g40sw') + y.bandwidth() + y.step() * y.paddingInner() / 2;
+      g.append('line').attr('x1', -margin.left + 6).attr('x2', innerW).attr('y1', sep).attr('y2', sep).attr('stroke', '#CBD5E1').attr('stroke-dasharray', '3,3');
+      g.append('text').attr('x', innerW).attr('y', sep - 5).attr('text-anchor', 'end').attr('font-size', 9.5).attr('font-weight', 700).attr('fill', '#951B1E').text('▼ SSP 情境（世紀末 2081–2100）');
+      g.append('text').attr('x', innerW).attr('y', -12).attr('text-anchor', 'end').attr('font-size', 9.5).attr('font-weight', 700).attr('fill', COLORS.slate).text('▼ 全球暖化程度（GWL）');
+
+      const rg = g.selectAll('.a-row').data(rows).join('g').attr('class', 'a-row').attr('transform', d => `translate(0,${y(d.id)})`);
+      rowHover(rg, d => `<div class="tt-title">${d.label}｜${d.region}</div>
+        <div class="tt-grid">
+          ${d.kind === 'range' ? `<span class="tt-k">模式平均</span><span class="tt-v">約 ${pct(d.value)}</span><span class="tt-k">5–95% 模式範圍</span><span class="tt-v">${pct(d.min)} ～ ${pct(d.max)}</span>` :
+            d.kind === 'lower_bound' ? `<span class="tt-k">變化率</span><span class="tt-v">${pct(d.value)} 以上</span>` :
+            `<span class="tt-k">變化率（${d.stat}）</span><span class="tt-v">${pct(d.value)}</span>`}
+          ${d.agreement ? `<span class="tt-k">模式一致性</span><span class="tt-v">${AGREE[d.agreement]}</span>` : ''}
+        </div>
+        <div class="tt-note">${d.kind === 'range' ? '模式範圍寬達 89 個百分點，約為平均訊號的 6 倍，主因是局部環流變化的模擬不確定性。' : d.stat}（${d.page}）</div>`);
+
+      const bh = y.bandwidth();
+      const cy = bh / 2;
+      rg.append('rect').attr('class', 'row-hl').attr('x', -margin.left + 4).attr('y', -3).attr('width', width - 8).attr('height', bh + 6).attr('rx', 5).attr('fill', 'transparent');
+      rg.append('text').attr('x', -12).attr('y', cy).attr('text-anchor', 'end').attr('font-size', 12).attr('font-weight', 700)
+        .attr('fill', d => PALETTE[d.color]).text(d => d.label);
+      rg.append('text').attr('x', -12).attr('y', cy + 13).attr('text-anchor', 'end').attr('font-size', 9.5).attr('fill', COLORS.slate).text(d => d.region);
+
+      rg.each(function(d) {
+        const s = d3.select(this);
+        const c = PALETTE[d.color];
+        if (d.kind === 'range') {
+          s.append('rect').attr('x', x(d.value)).attr('width', 0).attr('y', cy - 6).attr('height', 12).attr('rx', 6)
+            .attr('fill', c).attr('opacity', 0.22)
+            .transition().duration(dur).ease(d3.easeCubicOut).attr('x', x(d.min)).attr('width', x(d.max) - x(d.min));
+          [d.min, d.max].forEach(v => s.append('line').attr('x1', x(v)).attr('x2', x(v)).attr('y1', cy - 9).attr('y2', cy + 9)
+            .attr('stroke', c).attr('stroke-width', 2).attr('opacity', 0).transition().delay(dur).attr('opacity', 1));
+          s.append('text').attr('x', x(d.min) - 5).attr('y', cy + 4).attr('text-anchor', 'end').attr('font-size', 10).attr('font-weight', 700).attr('fill', c).text(pct(d.min));
+          s.append('text').attr('x', x(d.max) + 5).attr('y', cy + 4).attr('font-size', 10).attr('font-weight', 700).attr('fill', c).text(pct(d.max));
+          s.append('path').attr('d', d3.symbol(d3.symbolDiamond, 110)).attr('transform', `translate(${x(d.value)},${cy})`)
+            .attr('fill', c).attr('stroke', '#FFFFFF').attr('stroke-width', 1.4);
+          s.append('text').attr('x', x(d.value)).attr('y', cy - 11).attr('text-anchor', 'middle').attr('font-size', 10.5).attr('font-weight', 700)
+            .attr('fill', c).style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px').text(`平均約 ${pct(d.value)}`);
+          return;
+        }
+        s.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', cy).attr('y2', cy).attr('stroke', c).attr('stroke-width', 2.5)
+          .transition().duration(dur).ease(d3.easeCubicOut).attr('x2', x(d.value));
+        if (d.kind === 'lower_bound') {
+          const shape = d.color === 'ssp585' ? d3.symbolDiamond : d3.symbolCircle;
+          s.append('path').attr('d', d3.symbol(shape, 95)).attr('transform', `translate(${x(0)},${cy})`).attr('fill', c)
+            .transition().duration(dur).ease(d3.easeCubicOut).attr('transform', `translate(${x(d.value)},${cy})`);
+          const ag = s.append('g').attr('opacity', 0);
+          ag.append('line').attr('x1', x(d.value)).attr('x2', x(d.value) + 34).attr('y1', cy).attr('y2', cy).attr('stroke', c).attr('stroke-width', 2).attr('stroke-dasharray', '3,2');
+          lowerBoundArrow(ag, x(d.value) + 34, cy, c, 8);
+          ag.append('text').attr('x', x(d.value) + 50).attr('y', cy + 4).attr('font-size', 10.5).attr('font-weight', 700).attr('fill', c)
+            .text(`${pct(d.value)} 以上${d.agreement === 'high' ? '（高一致性）' : ''}`);
+          ag.transition().delay(dur).duration(300).attr('opacity', 1);
+        } else {
+          s.append('circle').attr('cx', x(0)).attr('cy', cy).attr('r', 6.5).attr('fill', c).attr('stroke', '#FFFFFF').attr('stroke-width', 1.4)
+            .transition().duration(dur).ease(d3.easeCubicOut).attr('cx', x(d.value));
+          s.append('text').attr('x', x(d.value) + 11).attr('y', cy + 4).attr('font-size', 10.5).attr('font-weight', 700).attr('fill', c)
+            .attr('opacity', 0).text(pct(d.value)).transition().delay(dur).attr('opacity', 1);
+        }
+      });
+
+      sideEl.innerHTML = `
+        <h3>訊號小、不確定性大</h3>
+        <div class="item warm"><b>GWL</b>：全臺年雨量 +1.6%、+2.6%、+5.3%、+14%，暖化越強增加越多；GWL 2℃ 以下無明顯趨勢。</div>
+        <div class="item warm"><b>GWL 4℃ 西南部</b>：可增加 30% 以上且模式一致性高。</div>
+        <div class="item proj"><b>SSP5-8.5 長期</b>：平均約 +15%，但模式 5–95% 範圍 −6% ～ +83%，連「增或減」都非全部模式一致。</div>
+        <div class="item teal"><b>濕季</b>：SSP5-8.5 長期平均值與中位數皆增加 20% 以上。</div>
+        <div class="note">${DATA.annual.note}</div>`;
+    }
+
+    /* ---------- ② Seasonal ---------- */
+    function renderSeasonal(svg, width, height, dur) {
+      const rows = DATA.seasonal;
+      const margin = { top: 30, right: 18, bottom: 36, left: 214 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const y = d3.scaleBand().domain(rows.map(r => r.id)).range([0, innerH]).paddingInner(0.3).paddingOuter(0.1);
+      const x = d3.scaleLinear().domain([-35, 55]).range([0, innerW]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(8).tickSize(innerH).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(8).tickFormat(v => `${v > 0 ? '+' : ''}${v}%`));
+      g.append('text').attr('x', innerW / 2).attr('y', innerH + 30).attr('text-anchor', 'middle').attr('font-size', 10.5)
+        .attr('fill', COLORS.slate).text('季節降雨變化率 (%，模式中位數空間分布之區域描述)');
+      zeroAxis(g, x, innerH);
+
+      const seasons = [...new Set(rows.map(r => r.season))];
+      seasons.forEach((s, i) => {
+        const list = rows.filter(r => r.season === s);
+        const top = y(list[0].id) - 4;
+        const bottom = y(list[list.length - 1].id) + y.bandwidth() + 4;
+        const dry = s.startsWith('乾') || s.startsWith('冬');
+        g.append('rect').attr('x', -margin.left + 4).attr('y', top).attr('width', 96).attr('height', bottom - top).attr('rx', 6)
+          .attr('fill', dry ? '#EBF3FA' : '#EEF8F5');
+        const lab = g.append('text').attr('x', -margin.left + 10).attr('y', (top + bottom) / 2 + 4).attr('font-size', 10.5).attr('font-weight', 700)
+          .attr('fill', dry ? COLORS.ocean : COLORS.teal);
+        lab.append('tspan').text(s.replace(/（.*）/, ''));
+        lab.append('tspan').attr('dx', 4).attr('font-size', 9).attr('font-weight', 400).attr('fill', COLORS.slate)
+          .text((s.match(/（(.*)）/) || [])[1] || '');
+        if (i > 0) g.append('line').attr('x1', -margin.left + 4).attr('x2', innerW).attr('y1', top - 2).attr('y2', top - 2).attr('stroke', '#E2E8F0');
+      });
+
+      const rg = g.selectAll('.s-row').data(rows).join('g').attr('class', 's-row').attr('transform', d => `translate(0,${y(d.id)})`);
+      rowHover(rg, d => `<div class="tt-title">${d.season}｜${d.region}</div>
+        <div class="tt-grid">
+          <span class="tt-k">暖化程度</span><span class="tt-v">${d.gwl}</span>
+          <span class="tt-k">降雨變化</span><span class="tt-v">${d.kind === 'range' ? `${pct(d.min)} ～ ${pct(d.max)}` : d.kind === 'lower_bound' ? `${pct(d.value)} 以上` : `約 ${pct(d.value)}`}</span>
+          <span class="tt-k">模式一致性</span><span class="tt-v">${AGREE[d.agreement]}</span>
+        </div>
+        <div class="tt-note">${d.season.startsWith('梅雨') ? DATA.seasonal_notes.meiyu : d.season.startsWith('颱風') ? DATA.seasonal_notes.typhoon_season : DATA.seasonal_notes.consensus}（${d.page}）</div>`);
+
+      const bh = y.bandwidth();
+      const cy = bh / 2;
+      const h = Math.min(14, bh - 4);
+      rg.append('rect').attr('class', 'row-hl').attr('x', -112).attr('y', -2).attr('width', innerW + 112).attr('height', bh + 4).attr('rx', 4).attr('fill', 'transparent');
+      rg.append('text').attr('x', -10).attr('y', cy - 1).attr('text-anchor', 'end').attr('font-size', 10.5).attr('font-weight', 700)
+        .attr('fill', d => PALETTE[d.color] === PALETTE.seq ? COLORS.muted : PALETTE[d.color]).text(d => d.gwl);
+      rg.append('text').attr('x', -10).attr('y', cy + 11).attr('text-anchor', 'end').attr('font-size', 9).attr('fill', COLORS.slate)
+        .text(d => d.region.length > 11 ? d.region.slice(0, 11) + '…' : d.region);
+
+      rg.each(function(d) {
+        const s = d3.select(this);
+        const c = PALETTE[d.color];
+        const solid = d.agreement === 'high';
+        const fill = solid ? c : d.agreement === 'na' ? c : '#FFFFFF';
+        const fillOp = solid ? 0.9 : d.agreement === 'na' ? 0.45 : 1;
+        const dash = d.agreement === 'low' ? '3,2' : null;
+        let a, b, label;
+        if (d.kind === 'range') { a = d.min; b = d.max; label = `${pct(d.min)} ～ ${pct(d.max)}`; }
+        else if (d.kind === 'point') { a = d.value - 0.6; b = d.value + 0.6; label = `約 ${pct(d.value)}`; }
+        else { a = d.value; b = d.value; label = `${pct(d.value)} 以上`; }
+        if (d.kind === 'lower_bound') {
+          s.append('rect').attr('x', x(0)).attr('width', 0).attr('y', cy - h / 2).attr('height', h).attr('rx', 3)
+            .attr('fill', fill).attr('fill-opacity', fillOp).attr('stroke', c).attr('stroke-dasharray', dash)
+            .transition().duration(dur).ease(d3.easeCubicOut).attr('width', x(d.value) - x(0));
+          const ag = s.append('g').attr('opacity', 0);
+          lowerBoundArrow(ag, x(d.value) + 2, cy, c, h, solid ? 0.9 : 0.5);
+          ag.append('text').attr('x', x(d.value) + 18).attr('y', cy + 4).attr('font-size', 10.5).attr('font-weight', 700).attr('fill', c).text(label);
+          ag.transition().delay(dur).duration(250).attr('opacity', 1);
+          return;
+        }
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        s.append('rect').attr('x', x((lo + hi) / 2)).attr('width', 0).attr('y', cy - h / 2).attr('height', h).attr('rx', 3)
+          .attr('fill', fill).attr('fill-opacity', fillOp).attr('stroke', c).attr('stroke-width', 1.2).attr('stroke-dasharray', dash)
+          .transition().duration(dur).ease(d3.easeCubicOut).attr('x', x(lo)).attr('width', Math.max(3, x(hi) - x(lo)));
+        const leftSide = hi <= 0;
+        s.append('text').attr('x', leftSide ? x(lo) - 6 : x(hi) + 6).attr('y', cy + 4).attr('text-anchor', leftSide ? 'end' : 'start')
+          .attr('font-size', 10.5).attr('font-weight', 700).attr('fill', c === PALETTE.seq ? COLORS.muted : c)
+          .attr('opacity', 0).text(label).transition().delay(dur).attr('opacity', 1);
+      });
+
+      sideEl.innerHTML = `
+        <h3>雨季更濕、乾季更乾</h3>
+        <div class="item ocean"><b>乾季</b>：GWL 3–4℃ 東北部與東部減少 10–15%（高一致性），主因冬季東北季風減弱；冬季北部約 −15%。</div>
+        <div class="item teal"><b>濕季</b>：GWL 1.5–2℃ 僅 0–5%，GWL 3℃ 5–15%，GWL 4℃ 中南部沿海、澎湖、臺東可超過 30%。</div>
+        <div class="item warm"><b>梅雨／颱風季（西部平地）</b>：GWL 4℃ 分別達 28%、40% 以上（高一致性）。</div>
+        <div class="item proj"><b>共識</b>：GWL ≥ 3℃ 時，75% 以上模式呈現乾季越乾、濕季越濕。</div>
+        <div class="note">春雨起始在 SSP3-7.0／SSP5-8.5 世紀末由 2 月中延後至 3 月初（p.231）。</div>`;
+    }
+
+    /* ---------- ③ Return period ---------- */
+    function renderReturn(svg, width, height, dur) {
+      const R = DATA.return_period;
+      const margin = { top: 34, right: 24, bottom: 46, left: 62 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const groups = [{ k: 'rv10', label: '10 年重現期（rv10）' }, { k: 'rv50', label: '50 年重現期（rv50）' }];
+      const x0 = d3.scaleBand().domain(groups.map(d => d.k)).range([0, innerW]).paddingInner(0.22).paddingOuter(0.08);
+      const x1 = d3.scaleBand().domain(R.levels.map(l => l.id)).range([0, x0.bandwidth()]).padding(0.14);
+      const y = d3.scaleLinear().domain([0, 750]).range([innerH, 0]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''));
+      g.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(v => `${v}`));
+      g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -46).attr('text-anchor', 'middle')
+        .attr('font-size', 10.5).attr('fill', COLORS.slate).text('全臺空間平均一日降雨量 (mm)');
+      groups.forEach(gr => g.append('text').attr('x', x0(gr.k) + x0.bandwidth() / 2).attr('y', innerH + 20).attr('text-anchor', 'middle')
+        .attr('font-size', 12).attr('font-weight', 700).attr('fill', COLORS.ink).text(gr.label));
+      g.append('text').attr('x', innerW / 2).attr('y', innerH + 38).attr('text-anchor', 'middle').attr('font-size', 10)
+        .attr('fill', COLORS.slate).text('長條＝系集平均（GWL 2℃ 99 組、GWL 4℃ 31 組模式）');
+
+      const base50 = R.levels[0].rv50;
+      g.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', y(base50)).attr('y2', y(base50))
+        .attr('stroke', COLORS.ocean).attr('stroke-width', 1.6).attr('stroke-dasharray', '6,4');
+      g.append('text').attr('x', 4).attr('y', y(base50) - 6).attr('font-size', 10.5).attr('font-weight', 700).attr('fill', COLORS.ocean)
+        .text(`基期 50 年一遇 ${base50} mm`);
+
+      const bars = [];
+      groups.forEach(gr => R.levels.forEach(l => bars.push({ gr: gr.k, l, v: l[gr.k], p: l[`${gr.k}_pct`] })));
+      const bg = g.selectAll('.bar').data(bars).join('g').attr('class', 'bar').style('cursor', 'pointer')
+        .on('mouseenter', (e, d) => showTooltip(e, `<div class="tt-title">${d.gr === 'rv10' ? '10 年' : '50 年'}重現期｜${d.l.label}</div>
+          <div class="tt-grid"><span class="tt-k">全臺空間平均</span><span class="tt-v">${d.v} mm</span>
+          ${d.p ? `<span class="tt-k">相對基期</span><span class="tt-v">+${d.p}%</span>` : ''}
+          ${d.l.models ? `<span class="tt-k">模式組數</span><span class="tt-v">${d.l.models} 組</span>` : ''}</div>
+          <div class="tt-note">${d.gr === 'rv10' && d.l.id === 'gwl4' ? R.insight : '依 TCCIP 網格化日降雨與鄭克聲、連琮勛（2015）方法計算之 Rx1day 水文頻率分析。'}（${R.page}）</div>`))
+        .on('mousemove', moveTooltip).on('mouseleave', hideTooltip);
+      bg.append('rect').attr('x', d => x0(d.gr) + x1(d.l.id)).attr('width', x1.bandwidth()).attr('y', innerH).attr('height', 0).attr('rx', 3)
+        .attr('fill', d => PALETTE[d.l.id])
+        .attr('stroke', d => d.gr === 'rv10' && d.l.id === 'gwl4' ? '#111827' : 'none').attr('stroke-width', 2)
+        .transition().duration(dur).delay((d, i) => i * 90).ease(d3.easeCubicOut).attr('y', d => y(d.v)).attr('height', d => innerH - y(d.v));
+      bg.append('text').attr('x', d => x0(d.gr) + x1(d.l.id) + x1.bandwidth() / 2).attr('y', d => y(d.v) - (d.p ? 20 : 6))
+        .attr('text-anchor', 'middle').attr('font-size', 12).attr('font-weight', 800).attr('fill', d => PALETTE[d.l.id])
+        .style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px')
+        .attr('opacity', 0).text(d => `${d.v}`).transition().delay(dur + 200).attr('opacity', 1);
+      bg.filter(d => d.p).append('text').attr('x', d => x0(d.gr) + x1(d.l.id) + x1.bandwidth() / 2).attr('y', d => y(d.v) - 6)
+        .attr('text-anchor', 'middle').attr('font-size', 10).attr('font-weight', 700).attr('fill', COLORS.muted)
+        .style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px')
+        .attr('opacity', 0).text(d => `+${d.p}%`).transition().delay(dur + 200).attr('opacity', 1);
+      bg.append('text').attr('x', d => x0(d.gr) + x1(d.l.id) + x1.bandwidth() / 2).attr('y', innerH - 8)
+        .attr('text-anchor', 'middle').attr('font-size', 10).attr('font-weight', 700).attr('fill', '#FFFFFF')
+        .text(d => d.l.id === 'gwl1' ? '基期' : d.l.label);
+
+      const hx = x0('rv10') + x1('gwl4') + x1.bandwidth() / 2;
+      const ann = g.append('g').attr('opacity', 0);
+      ann.append('path').attr('d', `M${hx},${y(468) - 38} C${hx},${y(640)} ${hx + 10},${y(712)} ${hx + 26},${y(712)}`)
+        .attr('fill', 'none').attr('stroke', '#111827').attr('stroke-width', 1.3).attr('marker-start', 'url(#arrowHead)');
+      ann.append('text').attr('x', hx + 32).attr('y', y(712) + 4).attr('font-size', 11.5).attr('font-weight', 800).attr('fill', '#111827')
+        .text('GWL 4℃ 的 10 年一遇 ≈ 現今 50 年一遇');
+      ann.append('text').attr('x', hx + 32).attr('y', y(712) + 19).attr('font-size', 10.5).attr('fill', COLORS.muted)
+        .text('468 mm vs. 485 mm');
+      svg.append('defs').append('marker').attr('id', 'arrowHead').attr('viewBox', '0 0 10 10').attr('refX', 5).attr('refY', 5)
+        .attr('markerWidth', 7).attr('markerHeight', 7).attr('orient', 'auto-start-reverse')
+        .append('path').attr('d', 'M0,0 L10,5 L0,10 z').attr('fill', '#111827');
+      ann.transition().delay(dur + 500).duration(400).attr('opacity', 1);
+
+      sideEl.innerHTML = `
+        <h3>50 年一遇變 10 年一遇</h3>
+        <div class="item warm"><b>rv10</b>：350 → 407（+16%）→ 468 mm（+34%）。</div>
+        <div class="item warm"><b>rv50</b>：485 → 581（+20%）→ 673 mm（+39%）。</div>
+        <div class="item ocean"><b>工程意涵</b>：都市溝渠與堤防常以 10、50 年重現值設計；GWL 4℃ 時 rv10 已接近基期 rv50。</div>
+        <div class="item teal"><b>空間</b>：GWL 2℃ 北部與中部平地 rv10 增加 30–40%；rv50 在臺南山區與恆春增加 40–50%。</div>
+        <div class="note">Rx1day 系集平均在 GWL 1.5–4℃ 增加 8%、10%、14.1%、28.6%（p.246–247）。</div>`;
+    }
+
+    const VIEWS = {
+      annual: {
+        render: renderAnnual,
+        subtitle: '全臺年平均降雨變化率：GWL 系集平均 vs. SSP5-8.5 世紀末（2081–2100）模式範圍',
+        legend: () => `<span class="legend-item"><span class="swatch" style="background:${PALETTE.g15};border-radius:50%"></span>GWL 1.5℃</span>
+          <span class="legend-item"><span class="swatch" style="background:${PALETTE.g20};border-radius:50%"></span>GWL 2℃</span>
+          <span class="legend-item"><span class="swatch" style="background:${PALETTE.g30};border-radius:50%"></span>GWL 3℃</span>
+          <span class="legend-item"><span class="swatch" style="background:${PALETTE.g40};border-radius:50%"></span>GWL 4℃</span>
+          <span class="legend-item">◆ SSP5-8.5 長期（淡色帶＝5–95% 模式範圍）</span>
+          <span class="legend-item">▶ 下限（以上）</span>`,
+        caveat: '註：模式範圍為原文所列 5–95% 百分位；GWL 值為系集平均。',
+        source: '來源：第三章圖 3.3.1、3.3.3、3.3.5（p.222–226）'
+      },
+      seasonal: {
+        render: renderSeasonal,
+        subtitle: '不同 GWL 下季節降雨變化（原文區域描述之數值區間）｜色彩＝暖化程度、填色＝模式一致性',
+        legend: () => `<span class="legend-item"><span class="swatch" style="background:${PALETTE.g40}"></span>實心＝高模式一致性</span>
+          <span class="legend-item"><span class="swatch" style="background:#FFFFFF;border:1px dashed ${PALETTE.g30}"></span>空心虛線＝低模式一致性</span>
+          <span class="legend-item"><span class="swatch" style="background:${PALETTE.g30};opacity:.45"></span>淡色＝原文未註明</span>
+          <span class="legend-item"><span class="swatch" style="background:${PALETTE.seq}"></span>升溫序列（原文未逐一對應 GWL）</span>`,
+        caveat: '註：數值為原文針對特定區域的描述區間，非全臺平均；▶ 表示「以上」。',
+        source: '來源：第三章圖 3.3.6–3.3.9（p.226–231）'
+      },
+      return: {
+        render: renderReturn,
+        subtitle: '全臺空間平均之 10 年與 50 年重現期一日降雨量（Rx1day 水文頻率分析）：GWL 1℃（基期）→ 2℃ → 4℃',
+        legend: () => `<span class="legend-item"><span class="swatch" style="background:${PALETTE.gwl1}"></span>GWL 1℃（基期 1995–2014）</span>
+          <span class="legend-item"><span class="swatch" style="background:${PALETTE.gwl2}"></span>GWL 2℃</span>
+          <span class="legend-item"><span class="swatch" style="background:${PALETTE.gwl4}"></span>GWL 4℃</span>
+          <span class="legend-item">－－ 基期 50 年一遇降雨量</span>`,
+        caveat: '註：長條為系集平均之全臺空間平均，局部地區（如高屏山區）增幅可能更大。',
+        source: '來源：第三章圖 3.5.16–3.5.17（p.247–249）'
+      }
+    };
+
+    function render(animate = true) {
+      hideTooltip();
+      const v = VIEWS[state.view];
+      subtitleEl.textContent = v.subtitle;
+      legendEl.innerHTML = v.legend();
+      caveatEl.textContent = v.caveat;
+      sourceEl.textContent = v.source;
+      const rect = vizEl.getBoundingClientRect();
+      lastSize = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+      const width = Math.max(440, rect.width);
+      const height = Math.max(260, rect.height);
+      const root = d3.select(vizEl);
+      root.selectAll('*').remove();
+      const svg = root.append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMid meet');
+      v.render(svg, width, height, animate ? 750 : 0);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (state.view === btn.dataset.view) return;
+      state.view = btn.dataset.view;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.view === state.view;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      render(true);
+    }));
+    document.getElementById('replayBtn').addEventListener('click', () => render(true));
+
+    let resizeRaf = null;
+    let lastSize = '';
+    new ResizeObserver(() => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        const rect = vizEl.getBoundingClientRect();
+        if (`${Math.round(rect.width)}x${Math.round(rect.height)}` !== lastSize) render(false);
+      });
+    }).observe(vizEl);
+
+    render(true);
+  </script>
+</body>
+</html>
