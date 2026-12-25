@@ -1,0 +1,64 @@
+{
+  "baseline": "1995–2014",
+  "ssp_periods": {
+    "periods": [
+      {"id": "short", "label": "短期", "years": "2021–2040"},
+      {"id": "mid", "label": "中期", "years": "2041–2060"},
+      {"id": "long", "label": "長期", "years": "2081–2100"}
+    ],
+    "short_range_all_ssp": [0.6, 0.8],
+    "series": [
+      {"ssp": "SSP1-2.6", "mid": 1.0, "long": 1.0},
+      {"ssp": "SSP5-8.5", "mid": 1.6, "long": 3.4}
+    ],
+    "not_reported": ["SSP2-4.5", "SSP3-7.0"],
+    "spatial_long": {"SSP1-2.6": 1.5, "SSP5-8.5": 3.5},
+    "global_vs_taiwan_long_footnote": {"global": 3.99, "taiwan": 3.5},
+    "statistic": "CMIP6 統計降尺度模式中位數，20 年滑動平均（圖 3.2.1）",
+    "page": "p.216–217"
+  },
+  "gwl": {
+    "levels": [1.5, 2, 3, 4],
+    "taiwan": [0.6, 1.1, 1.9, 2.7],
+    "global_since_baseline": [0.5, 1.0, 2.0, 3.0],
+    "note": "基期 1995–2014 對應 GWL 1℃；全球相對基期增溫＝GWL − 1℃。臺灣在 GWL 1.5、2℃ 增溫較全球大，GWL 3、4℃ 則全球略大於臺灣；北部增溫略大於南部。",
+    "statistic": "CMIP6 統計降尺度模式 20 年氣候平均中位數（圖 3.2.3b）",
+    "page": "p.218"
+  },
+  "season_length": {
+    "unit": "天",
+    "month_to_day_note": "原文以月描述者以每月約 30 天概算，僅供示意",
+    "rows": [
+      {"id": "obs_early20", "group": "obs", "label": "20 世紀初", "sub": "第二章百年測站觀測",
+       "summer": {"kind": "approx", "value": 60, "text": "約 2 個月"},
+       "winter": {"kind": "lower_bound", "value": 90, "text": "3 個多月"},
+       "page": "第二章 p.147–148"},
+      {"id": "obs_early21", "group": "obs", "label": "21 世紀初", "sub": "第二章百年測站觀測",
+       "summer": {"kind": "range", "min": 120, "max": 150, "text": "4–5 個月"},
+       "winter": {"kind": "range", "min": 30, "max": 60, "text": "1–2 個月"},
+       "page": "第二章 p.147–148"},
+      {"id": "ssp126", "group": "proj", "label": "SSP1-2.6", "sub": "2040–2050 年後趨穩",
+       "summer": {"kind": "approx", "value": 150, "text": "約 150 天"},
+       "winter": {"kind": "approx", "value": 45, "text": "約 45 天"},
+       "milestone": "冬季維持約 45 天，不消失",
+       "page": "p.219–220"},
+      {"id": "ssp245", "group": "proj", "label": "SSP2-4.5", "sub": "世紀末",
+       "summer": {"kind": "lower_bound", "value": 150, "text": "持續增加，> 150 天"},
+       "winter": {"kind": "zero", "value": 0, "text": "已無冬季"},
+       "milestone": "2080–2090 年間冬季消失",
+       "page": "p.220；摘要 p.206"},
+      {"id": "ssp370", "group": "proj", "label": "SSP3-7.0", "sub": "世紀末",
+       "summer": {"kind": "lower_bound", "value": 150, "text": "持續增加，> 150 天"},
+       "winter": {"kind": "zero", "value": 0, "text": "已無冬季"},
+       "milestone": "2080–2090 年間冬季消失",
+       "page": "p.220；摘要 p.206"},
+      {"id": "ssp585", "group": "proj", "label": "SSP5-8.5", "sub": "世紀末",
+       "summer": {"kind": "approx", "value": 210, "text": "近 7 個月"},
+       "winter": {"kind": "zero", "value": 0, "text": "已無冬季"},
+       "milestone": "2060 年冬季即消失",
+       "page": "p.220"}
+    ],
+    "method_note": "第三章推估採 Yan et al. (2011) 方法與歷史模擬 1961–1990 門檻；第二章觀測採李庭慧等人 (2018) 方法與 1961–1990 基準，方法不同，僅供趨勢對照。"
+  },
+  "source": "國家氣候變遷科學報告 2024 第三章 3.2 節（p.216–221；摘要 p.206），季節長度觀測列引用第二章 p.147–148"
+}

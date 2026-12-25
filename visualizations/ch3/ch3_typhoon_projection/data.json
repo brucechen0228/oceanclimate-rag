@@ -1,0 +1,39 @@
+{
+  "scenario": "CMIP5 RCP8.5（HiRAM 全球模式 → WRF 動力降尺度）",
+  "periods": {
+    "mid": "21 世紀中（2031–2065）",
+    "end": "21 世紀末（2071–2099）",
+    "base": "模式歷史基期（1979–2015）",
+    "obs": "歷史觀測（1979–2020）"
+  },
+  "sst": {"mid": 1.5, "end": 3.0},
+  "indicators": [
+    {"id": "count", "name": "影響臺灣颱風個數", "short": "颱風個數", "mid": -10, "end": -50, "confidence": "中等信心（AR6：生成頻率減少或無變化）", "page": "p.256–257"},
+    {"id": "intense", "name": "強颱出現頻率", "short": "強颱頻率", "mid": 105, "end": 60, "confidence": "高信心（AR6：強烈颱風比例增加）；本項模式不確定性最大", "page": "p.256–257"},
+    {"id": "wind", "name": "颱風最強時近中心最大風速", "short": "近中心最大風速", "mid": 5, "end": 9, "page": "p.256"},
+    {"id": "rain200", "name": "颱風最強時距中心 200 km 內平均雨量", "short": "200 km 內平均雨量", "mid": 20, "end": 35, "confidence": "高信心（AR6：最大雨量增加）", "page": "p.256"},
+    {"id": "vapor", "name": "颱風經過臺灣附近時水氣量", "short": "水氣量", "mid": 15, "end": 25, "page": "p.256"},
+    {"id": "landrain", "name": "臺灣陸地平均時雨量強度", "short": "陸地時雨量強度", "mid": 20, "end": 40, "page": "p.257"},
+    {"id": "landwind", "name": "臺灣陸地地面平均風速", "short": "陸地平均風速", "mid": 8, "end": 10, "page": "p.257"}
+  ],
+  "annual_counts": [
+    {"id": "hist", "label": "歷史／基期", "sub": "1979–2015／2020", "min": 4, "max": 5, "note": "觀測 1979–2020、模式基期 1979–2015"},
+    {"id": "mid", "label": "21 世紀中", "sub": "2031–2065", "min": 3, "max": 4},
+    {"id": "end", "label": "21 世紀末", "sub": "2071–2099", "min": 1, "max": 2, "note": "每年零颱風的機率大增"}
+  ],
+  "decomposition": [
+    {"id": "mid_int", "period": "mid", "kind": "intensity", "label": "陸地降雨強度", "min": 20, "max": 20},
+    {"id": "mid_freq", "period": "mid", "kind": "frequency", "label": "颱風頻率", "min": -10, "max": -10},
+    {"id": "mid_acc", "period": "mid", "kind": "accum", "label": "年累積颱風雨量", "region": "臺灣", "min": 0, "max": 20},
+    {"id": "end_int", "period": "end", "kind": "intensity", "label": "陸地降雨強度", "min": 40, "max": 40},
+    {"id": "end_freq", "period": "end", "kind": "frequency", "label": "颱風頻率", "min": -50, "max": -50},
+    {"id": "end_acc_ws", "period": "end", "kind": "accum", "label": "年累積颱風雨量", "region": "西部、南部", "min": -30, "max": -10},
+    {"id": "end_acc_en", "period": "end", "kind": "accum", "label": "年累積颱風雨量", "region": "東部、北部", "min": -50, "max": -30}
+  ],
+  "notes": {
+    "accum": "假設未來颱風路徑與歷史相同、颱風頻率減少（世紀中 −10%、世紀末 −50%）使影響時間同比例減少（圖 3.5.27，p.258–259）。",
+    "ensemble": "數值為系集平均；盒鬚圖範圍內皆可能發生，強颱頻率不確定性最大，主因模式使用不同的未來海溫暖化空間分布（p.256）。",
+    "chih2023": "Chih et al. (2023)：RCP8.5 下強烈颱風強度在 21 世紀末增強約 6.5%，最強位置較基期偏西（p.256）。"
+  },
+  "source": "國家氣候變遷科學報告 2024 第三章 3.5.4 節（圖 3.5.24–3.5.27，p.256–259；鄭兆尊等人，2024）"
+}

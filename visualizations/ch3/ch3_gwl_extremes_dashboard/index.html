@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全球暖化程度 GWL 1.5–4℃ 下臺灣 9 項關鍵氣候指標變化</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+      --proj: #7C3AED;
+      --proj-soft: #F3EEFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 600px; overflow: hidden;
+      background: var(--bg); color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%; width: 100%; display: flex; flex-direction: column;
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 10px;
+      position: relative; overflow: hidden;
+    }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ocean); line-height: 1.25; }
+    .title-group .subtitle { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .badge-pill {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--proj); background: var(--proj-soft);
+      border: 1px solid #DDD0FB; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 9px; margin-bottom: 8px; flex-shrink: 0;
+    }
+    .tabs { display: flex; gap: 4px; }
+    .tab-btn {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+    .seg-group { display: inline-flex; background: #E2E8F0; padding: 2px; border-radius: 7px; gap: 2px; }
+    .seg-btn {
+      appearance: none; border: none; background: transparent; color: var(--muted); font-family: inherit;
+      font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap;
+    }
+    .seg-btn.active { background: #FFFFFF; color: var(--ocean); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+
+    .body-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .viz-panel { flex: 1; min-width: 0; position: relative; }
+    .viz-panel svg { width: 100%; height: 100%; display: block; }
+    .side-card {
+      width: 27%; min-width: 200px; max-width: 270px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 11px; font-size: 11px; line-height: 1.45; color: var(--muted); overflow: hidden;
+    }
+    .side-card.hidden { display: none; }
+    .side-card h3 { margin: 0 0 2px; font-size: 12px; color: var(--ocean); }
+    .side-card .hint { font-size: 10px; color: var(--slate); margin-bottom: 6px; }
+    .rank-item { display: grid; grid-template-columns: 54px 1fr 38px; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 5px; cursor: pointer; }
+    .rank-item:hover, .rank-item.on { background: #E2E8F0; }
+    .rank-item .nm { font-weight: 700; font-size: 10.5px; white-space: nowrap; }
+    .rank-item .bar { height: 9px; border-radius: 3px; background: #E2E8F0; position: relative; overflow: hidden; }
+    .rank-item .bar span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+    .rank-item .bar i { position: absolute; top: -2px; bottom: -2px; width: 1.5px; background: #334155; }
+    .rank-item .pc { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 10.5px; color: var(--ink); }
+    .side-card .note { font-size: 10px; color: var(--slate); margin-top: 6px; }
+
+    .legend-footer {
+      flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--slate);
+    }
+    .legend-items { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .swatch { width: 11px; height: 9px; border-radius: 2px; display: inline-block; }
+    .source-note { font-size: 9.8px; color: var(--slate); line-height: 1.35; display: flex; justify-content: space-between; gap: 8px; }
+    .caveat { color: #9A3412; font-weight: 600; }
+
+    .tooltip {
+      position: absolute; pointer-events: none; opacity: 0; background: rgba(15, 23, 42, 0.95); color: #F8FAFC;
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45; max-width: 300px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25); transition: opacity 0.1s ease; z-index: 25;
+    }
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 1px 10px; font-variant-numeric: tabular-nums; margin: 4px 0; }
+    .tooltip .tt-h { color: #94A3B8; font-size: 10px; text-align: right; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-note { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1; font-size: 10px; }
+
+    .axis text { fill: var(--muted); font-size: 9.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .seg-btn { font-size: 10px; padding: 3px 6px; }
+      .title-group h1 { font-size: 14.5px; }
+      .side-card { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>全球暖化程度 GWL 1.5–4℃ 下臺灣 9 項關鍵氣候指標變化</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill">未來推估｜基準 1995–2014（GWL 1℃）</span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="檢視模式">
+        <button class="tab-btn active" data-view="multiples" role="tab" aria-selected="true">① 小倍數總覽</button>
+        <button class="tab-btn" data-view="normalized" role="tab" aria-selected="false">② 標準化成長曲線</button>
+      </div>
+      <div class="seg-group" role="group" aria-label="指標篩選">
+        <button class="seg-btn active" data-filter="all">全部 9 項</button>
+        <button class="seg-btn" data-filter="temp">溫度</button>
+        <button class="seg-btn" data-filter="extreme">極端高低溫</button>
+        <button class="seg-btn" data-filter="water">降雨與乾旱</button>
+      </div>
+    </div>
+
+    <div class="body-split">
+      <div class="viz-panel" id="vizPanel"></div>
+      <div class="side-card hidden" id="sideCard"></div>
+    </div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="caveat" id="caveatText"></span>
+        <span>來源：國家氣候變遷科學報告 2024 第三章（圖 3.2.3、3.3.3、3.5.1–3.5.22，p.218–253）</span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    const DATA = {
+      "baseline": "1995–2014（GWL 1℃）",
+      "levels": [
+        1.5,
+        2,
+        3,
+        4
+      ],
+      "indicators": [
+        {
+          "id": "tmean",
+          "group": "temp",
+          "name": "年平均溫度",
+          "abbr": "ΔT",
+          "unit": "℃",
+          "values": [
+            0.6,
+            1.1,
+            1.9,
+            2.7
+          ],
+          "stat": "模式中位數",
+          "definition": "臺灣年平均溫度相對基期的變化",
+          "agreement": "模式一致性高；北部增溫略大於南部",
+          "page": "p.218（圖 3.2.3）"
+        },
+        {
+          "id": "tx36",
+          "group": "heat",
+          "name": "高溫 36℃ 日數",
+          "abbr": "TX36",
+          "unit": "天",
+          "values": [
+            5.4,
+            10.6,
+            28,
+            54.5
+          ],
+          "stat": "模式中位數",
+          "definition": "每年日最高溫 ≥ 36℃ 天數（僅海拔 500 m 以下網格）",
+          "agreement": "GWL 1.5℃ 不少區域無顯著增加；其他 GWL 除屏東南部外顯著且一致增加。SSP5-8.5 長期全臺 +74.6 天（第 95 百分位 +135.2 天）",
+          "page": "p.234（圖 3.5.1）"
+        },
+        {
+          "id": "hwdi",
+          "group": "heat",
+          "name": "熱浪持續天數",
+          "abbr": "HWDI",
+          "unit": "天",
+          "values": [
+            13,
+            28,
+            57,
+            88
+          ],
+          "stat": "模式中位數",
+          "definition": "連續 ≥ 3 天日最高溫高於基期第 95 百分位之事件總天數",
+          "agreement": "GWL 4℃ 中、南部增加更顯著；SSP5-8.5 與 SSP1-2.6 長期相差 87 天（高度一致）",
+          "page": "p.234（圖 3.5.3）"
+        },
+        {
+          "id": "tnx",
+          "group": "temp",
+          "name": "日最低溫極大值",
+          "abbr": "TNx",
+          "unit": "℃",
+          "values": [
+            1,
+            1.5,
+            2.4,
+            3.3
+          ],
+          "stat": "模式中位數",
+          "definition": "每年日最低溫的最大值，常發生在夏季夜晚",
+          "agreement": "除 GWL 1.5℃ 一致性較低外，其他皆為高模式一致性",
+          "page": "p.237（圖 3.5.5）"
+        },
+        {
+          "id": "tnn",
+          "group": "temp",
+          "name": "日最低溫極小值",
+          "abbr": "TNn",
+          "unit": "℃",
+          "values": [
+            0.7,
+            1.3,
+            2.1,
+            3
+          ],
+          "stat": "模式中位數",
+          "definition": "每年日最低溫的最小值，通常出現在冬季",
+          "agreement": "所有 GWL 皆為高模式一致性；GWL 4℃ 增溫以西部較嚴重",
+          "page": "p.240（圖 3.5.9）"
+        },
+        {
+          "id": "cwdi",
+          "group": "cold",
+          "name": "寒潮持續天數",
+          "abbr": "CWDI",
+          "unit": "天",
+          "values": [
+            -4.1,
+            -6.6,
+            -8.8,
+            -10
+          ],
+          "stat": "模式中位數",
+          "definition": "連續 ≥ 3 天日低溫低於基期第 5 百分位之事件，平均每年總天數",
+          "agreement": "臺灣受寒潮爆發影響機率較小，採樣不足使多模式一致性低、不確定性高",
+          "page": "p.240（圖 3.5.7）"
+        },
+        {
+          "id": "prcp",
+          "group": "rain",
+          "name": "年平均降雨",
+          "abbr": "PR",
+          "unit": "%",
+          "values": [
+            1.6,
+            2.6,
+            5.3,
+            14
+          ],
+          "stat": "系集平均",
+          "definition": "全臺年平均降雨相對基期的變化率",
+          "agreement": "GWL 2℃ 以下無明顯趨勢；GWL 4℃ 西南部可增加 30% 以上且一致性高；模式差異隨暖化擴大",
+          "page": "p.223（圖 3.3.3）"
+        },
+        {
+          "id": "rx1day",
+          "group": "rain",
+          "name": "最大一日雨量",
+          "abbr": "Rx1day",
+          "unit": "%",
+          "values": [
+            8,
+            10,
+            14.1,
+            28.6
+          ],
+          "stat": "系集平均",
+          "definition": "年最大一日降雨量相對基期的變化率",
+          "agreement": "GWL 1.5–2℃ 多數區域低一致性；GWL 4℃ 幾乎全臺高一致性增加",
+          "page": "p.246–247（圖 3.5.15）"
+        },
+        {
+          "id": "cdd",
+          "group": "dry",
+          "name": "連續不降雨日",
+          "abbr": "CDD",
+          "unit": "%",
+          "values": [
+            4.1,
+            4.8,
+            8.5,
+            10.3
+          ],
+          "stat": "全臺平均",
+          "definition": "最長連續不降雨日數相對基期的變化率",
+          "agreement": "模式一致範圍隨暖化擴大；GWL 4℃ 部分南部地區及山區具一致性",
+          "page": "p.253（圖 3.5.22）"
+        }
+      ],
+      "source": "國家氣候變遷科學報告 2024 第三章 3.2、3.3、3.5 節（CMIP6 統計降尺度；國家災害防救科技中心 2023 關鍵指標圖集）"
+    };
+
+    const GROUPS = {
+      temp: { label: '溫度', color: '#C0392B' },
+      heat: { label: '極端高溫', color: '#D35400' },
+      cold: { label: '極端低溫', color: '#0F4C81' },
+      rain: { label: '降雨', color: '#16A085' },
+      dry: { label: '乾旱', color: '#A16207' }
+    };
+    const FILTERS = {
+      all: () => true,
+      temp: d => d.group === 'temp',
+      extreme: d => d.group === 'heat' || d.group === 'cold',
+      water: d => d.group === 'rain' || d.group === 'dry'
+    };
+    const COLORS = { ocean: '#0F4C81', slate: '#64748B', ink: '#0F172A', muted: '#475569' };
+    const XS = [1, ...DATA.levels];
+
+    const state = { view: 'multiples', filter: 'all', focus: null };
+
+    const shellEl = document.getElementById('appShell');
+    const vizEl = document.getElementById('vizPanel');
+    const sideEl = document.getElementById('sideCard');
+    const subtitleEl = document.getElementById('subtitleText');
+    const legendEl = document.getElementById('legendItems');
+    const caveatEl = document.getElementById('caveatText');
+    const tooltipEl = document.getElementById('tooltip');
+
+    const fmtV = (v, unit) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}${unit === '%' ? '%' : unit === '℃' ? '℃' : ' 天'}`;
+    const lastStepShare = d => Math.abs(d.values[3] - d.values[2]) / Math.abs(d.values[3]);
+    const ratio = d => d.values[3] / d.values[0];
+
+    function indicatorTooltip(d) {
+      const head = DATA.levels.map(l => `<span class="tt-h">GWL ${l}℃</span>`).join('');
+      const vals = d.values.map(v => `<span class="tt-v">${fmtV(v, d.unit)}</span>`).join('');
+      return `<div class="tt-title">${d.abbr}｜${d.name}</div>
+        <div style="color:#CBD5E1">${d.definition}（${d.stat}）</div>
+        <div class="tt-grid">${head}${vals}</div>
+        <div class="tt-note">${d.agreement}<br/>GWL 4℃ 約為 GWL 1.5℃ 的 ×${ratio(d).toFixed(1)}；最後 1℃（3→4℃）占總變化 ${(lastStepShare(d) * 100).toFixed(0)}%（依原文數值計算）。${d.page}</div>`;
+    }
+
+    function showTooltip(event, html) {
+      tooltipEl.innerHTML = html;
+      tooltipEl.style.opacity = '1';
+      moveTooltip(event);
+    }
+    function moveTooltip(event) {
+      const shellRect = shellEl.getBoundingClientRect();
+      const ttRect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - shellRect.left + 12;
+      let top = event.clientY - shellRect.top - 10;
+      if (left + ttRect.width > shellRect.width - 8) left = event.clientX - shellRect.left - ttRect.width - 12;
+      if (top + ttRect.height > shellRect.height - 8) top = shellRect.height - ttRect.height - 8;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+    function hideTooltip() { tooltipEl.style.opacity = '0'; }
+
+    /* ---------- ① Small multiples ---------- */
+    function renderMultiples(svg, width, height, dur) {
+      const items = DATA.indicators.filter(FILTERS[state.filter]);
+      const cols = items.length >= 3 ? 3 : items.length;
+      const rows = Math.ceil(items.length / cols);
+      const gapX = 12, gapY = 10;
+      const pw = (width - gapX * (cols - 1)) / cols;
+      const ph = Math.min(220, (height - gapY * (rows - 1)) / rows);
+
+      items.forEach((d, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const color = GROUPS[d.group].color;
+        const p = svg.append('g').attr('transform', `translate(${col * (pw + gapX)},${row * (ph + gapY)})`).style('cursor', 'pointer');
+        p.append('rect').attr('width', pw).attr('height', ph).attr('rx', 8).attr('fill', '#FFFFFF').attr('stroke', '#E2E8F0');
+        p.append('rect').attr('width', 4).attr('height', ph - 16).attr('y', 8).attr('rx', 2).attr('fill', color);
+
+        p.append('text').attr('x', 12).attr('y', 17).attr('font-size', 12).attr('font-weight', 800).attr('fill', color).text(d.abbr);
+        p.append('text').attr('x', 12 + d.abbr.length * 7.6 + 6).attr('y', 17).attr('font-size', 10.5).attr('font-weight', 700)
+          .attr('fill', COLORS.ink).text(d.name.length > 11 ? d.name.slice(0, 11) + '…' : d.name);
+        p.append('text').attr('x', pw - 10).attr('y', 17).attr('text-anchor', 'end').attr('font-size', 9.5)
+          .attr('fill', COLORS.slate).text(`${d.stat}｜${d.unit}`);
+
+        const big = d.values[3];
+        p.append('text').attr('x', pw - 10).attr('y', 36).attr('text-anchor', 'end').attr('font-size', 15).attr('font-weight', 800)
+          .attr('fill', color).text(fmtV(big, d.unit));
+        p.append('text').attr('x', pw - 10).attr('y', 48).attr('text-anchor', 'end').attr('font-size', 9).attr('fill', COLORS.slate)
+          .text(`@GWL 4℃｜×${ratio(d).toFixed(1)} vs. 1.5℃`);
+
+        const m = { top: 54, right: 14, bottom: 20, left: 34 };
+        const iw = pw - m.left - m.right;
+        const ih = ph - m.top - m.bottom;
+        if (ih < 20) return;
+        const x = d3.scaleLinear().domain([1, 4]).range([0, iw]);
+        const lo = Math.min(0, d3.min(d.values) * 1.2);
+        const hi = Math.max(0, d3.max(d.values) * 1.12);
+        const y = d3.scaleLinear().domain([lo, hi]).nice(3).range([ih, 0]);
+        const g = p.append('g').attr('transform', `translate(${m.left},${m.top})`);
+
+        g.append('g').attr('class', 'grid').call(d3.axisLeft(y).ticks(3).tickSize(-iw).tickFormat(''));
+        g.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(3).tickSize(2).tickFormat(v => d3.format('~g')(v)));
+        g.append('g').attr('class', 'axis').attr('transform', `translate(0,${ih})`)
+          .call(d3.axisBottom(x).tickValues(XS).tickSize(2).tickFormat(v => v === 1 ? '基期' : `${v}℃`));
+        g.append('line').attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', '#94A3B8');
+
+        const pts = [{ x: 1, v: 0 }, ...d.values.map((v, k) => ({ x: DATA.levels[k], v }))];
+        const area = d3.area().x(q => x(q.x)).y0(y(0)).y1(q => y(q.v));
+        const line = d3.line().x(q => x(q.x)).y(q => y(q.v));
+        const zero = pts.map(q => ({ x: q.x, v: 0 }));
+        g.append('path').datum(zero).attr('d', area).attr('fill', color).attr('opacity', 0.12)
+          .transition().duration(dur).attr('d', area(pts));
+        g.append('path').datum(zero).attr('d', line).attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2.2)
+          .transition().duration(dur).attr('d', line(pts));
+        g.selectAll(null).data(pts).join('circle')
+          .attr('cx', q => x(q.x)).attr('cy', y(0)).attr('r', q => q.x === 1 ? 3 : 3.6)
+          .attr('fill', q => q.x === 1 ? '#FFFFFF' : color).attr('stroke', color).attr('stroke-width', 1.3)
+          .transition().duration(dur).attr('cy', q => y(q.v));
+        g.selectAll(null).data(pts.slice(1, 4)).join('text')
+          .attr('x', q => x(q.x)).attr('y', q => y(q.v) + (d.values[0] < 0 ? 13 : -6)).attr('text-anchor', 'middle')
+          .attr('font-size', 9).attr('font-weight', 700).attr('fill', color).attr('opacity', 0)
+          .style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '2.5px')
+          .text(q => q.v)
+          .transition().delay(dur).duration(250).attr('opacity', 1);
+
+        p.on('mouseenter', function(event) {
+          d3.select(this).select('rect').attr('stroke', color).attr('stroke-width', 1.6);
+          showTooltip(event, indicatorTooltip(d));
+        }).on('mousemove', moveTooltip).on('mouseleave', function() {
+          d3.select(this).select('rect').attr('stroke', '#E2E8F0').attr('stroke-width', 1);
+          hideTooltip();
+        });
+      });
+    }
+
+    /* ---------- ② Normalized growth curves ---------- */
+    function renderNormalized(svg, width, height, dur) {
+      const items = DATA.indicators.filter(FILTERS[state.filter]);
+      const margin = { top: 24, right: 20, bottom: 40, left: 50 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const x = d3.scaleLinear().domain([1, 4]).range([0, innerW]);
+      const y = d3.scaleLinear().domain([0, 100]).range([innerH, 0]);
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').attr('class', 'grid').call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''));
+      g.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(v => `${v}%`));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(x).tickValues(XS).tickFormat(v => v === 1 ? '基期 (GWL 1℃)' : `GWL ${v}℃`));
+      g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -38).attr('text-anchor', 'middle')
+        .attr('font-size', 10.5).attr('fill', COLORS.slate).text('占 GWL 4℃ 變化量的比例（|值|）');
+
+      g.append('line').attr('x1', x(1)).attr('y1', y(0)).attr('x2', x(4)).attr('y2', y(100))
+        .attr('stroke', '#334155').attr('stroke-dasharray', '5,4').attr('stroke-width', 1.4);
+      g.append('text').attr('x', x(2.55)).attr('y', y(54)).attr('font-size', 10).attr('fill', '#334155').attr('font-weight', 700)
+        .attr('transform', `rotate(${-Math.atan2(y(0) - y(100), x(4) - x(1)) * 180 / Math.PI} ${x(2.55)} ${y(54)})`)
+        .text('等比例成長參考線');
+      g.append('text').attr('x', x(3.05)).attr('y', y(18)).attr('font-size', 10.5).attr('fill', '#9A3412').attr('font-weight', 700)
+        .text('線下方＝後段加速（高暖化才大幅增加）');
+      g.append('text').attr('x', x(1.08)).attr('y', y(88)).attr('font-size', 10.5).attr('fill', COLORS.ocean).attr('font-weight', 700)
+        .text('線上方＝前段即反應、後段趨緩');
+
+      const line = d3.line().x(q => x(q.x)).y(q => y(q.p));
+      const series = items.map(d => ({
+        d,
+        pts: [{ x: 1, p: 0 }, ...d.values.map((v, k) => ({ x: DATA.levels[k], p: Math.abs(v) / Math.abs(d.values[3]) * 100 }))]
+      }));
+
+      const sg = g.selectAll('.series').data(series, s => s.d.id).join('g').attr('class', 'series').style('cursor', 'pointer');
+      sg.append('path').attr('class', 'ln').attr('d', s => line(s.pts)).attr('fill', 'none')
+        .attr('stroke', s => GROUPS[s.d.group].color).attr('stroke-width', 2.4).attr('opacity', 0.9)
+        .each(function() {
+          const len = this.getTotalLength();
+          d3.select(this).attr('stroke-dasharray', `${len} ${len}`).attr('stroke-dashoffset', dur ? len : 0)
+            .transition().duration(dur).ease(d3.easeCubicInOut).attr('stroke-dashoffset', 0)
+            .on('end', function() { d3.select(this).attr('stroke-dasharray', null); });
+        });
+      sg.append('path').attr('d', s => line(s.pts)).attr('fill', 'none').attr('stroke', 'transparent').attr('stroke-width', 12);
+      sg.selectAll('circle').data(s => s.pts.slice(1).map(q => ({ ...q, s }))).join('circle')
+        .attr('cx', q => x(q.x)).attr('cy', q => y(q.p)).attr('r', 3).attr('fill', q => GROUPS[q.s.d.group].color);
+
+      sg.on('mouseenter', (event, s) => { setFocus(s.d.id); showTooltip(event, indicatorTooltip(s.d)); })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', () => { setFocus(null); hideTooltip(); });
+
+      const ranked = items.slice().sort((a, b) => lastStepShare(b) - lastStepShare(a));
+      sideEl.innerHTML = `<h3>最後 1℃ 的衝擊有多大？</h3>
+        <div class="hint">GWL 3→4℃ 占總變化比例（直線＝等比例 33%）</div>
+        ${ranked.map(d => `<div class="rank-item" data-id="${d.id}">
+            <span class="nm" style="color:${GROUPS[d.group].color}">${d.abbr}</span>
+            <span class="bar"><span style="width:${(lastStepShare(d) * 100).toFixed(0)}%;background:${GROUPS[d.group].color}"></span><i style="left:33.3%"></i></span>
+            <span class="pc">${(lastStepShare(d) * 100).toFixed(0)}%</span>
+          </div>`).join('')}
+        <div class="note">年雨量、Rx1day、TX36 的變化有近半數以上集中在最後 1℃；CWDI、CDD 則多在較低暖化階段即出現。比例依原文數值計算。</div>`;
+      sideEl.querySelectorAll('.rank-item').forEach(el => {
+        el.addEventListener('mouseenter', () => setFocus(el.dataset.id));
+        el.addEventListener('mouseleave', () => setFocus(null));
+      });
+    }
+
+    function setFocus(id) {
+      state.focus = id;
+      d3.select(vizEl).selectAll('.series').each(function(s) {
+        const on = !id || s.d.id === id;
+        d3.select(this).select('.ln').attr('opacity', on ? 0.95 : 0.12).attr('stroke-width', id && on ? 3.6 : 2.4);
+        d3.select(this).selectAll('circle').attr('opacity', on ? 1 : 0.12);
+        if (id && on) d3.select(this).raise();
+      });
+      sideEl.querySelectorAll('.rank-item').forEach(el => el.classList.toggle('on', el.dataset.id === id));
+    }
+
+    function updateChrome() {
+      const groups = [...new Set(DATA.indicators.filter(FILTERS[state.filter]).map(d => d.group))];
+      legendEl.innerHTML = groups.map(k => `<span class="legend-item"><span class="swatch" style="background:${GROUPS[k].color}"></span>${GROUPS[k].label}</span>`).join('') +
+        (state.view === 'multiples'
+          ? '<span class="legend-item">○ 基期＝0（GWL 1℃）</span><span class="legend-item">右上：GWL 4℃ 數值與相對 1.5℃ 倍數</span>'
+          : '<span class="legend-item">－－ 等比例成長參考線</span><span class="legend-item">滑過曲線或右側清單可聚焦</span>');
+      if (state.view === 'multiples') {
+        subtitleEl.textContent = '相對基期 1995–2014（GWL 1℃）｜溫度類為模式中位數、降雨類為系集平均；各小圖使用獨立 Y 軸';
+        caveatEl.textContent = '註：各小圖單位與尺度不同，請比較「曲線形狀」與標示數值，勿直接比較高度。';
+      } else {
+        subtitleEl.textContent = '將各指標以 GWL 4℃ 變化量標準化為 100%，比較「隨暖化增加的節奏」：越往右下彎＝越晚才爆發';
+        caveatEl.textContent = '註：CWDI 為減少量，以絕對值標準化；標準化僅比較成長形態，不代表衝擊大小。';
+      }
+      sideEl.classList.toggle('hidden', state.view !== 'normalized');
+    }
+
+    function render(animate = true) {
+      hideTooltip();
+      updateChrome();
+      const rect = vizEl.getBoundingClientRect();
+      lastSize = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+      const width = Math.max(420, rect.width);
+      const height = Math.max(260, rect.height);
+      const root = d3.select(vizEl);
+      root.selectAll('*').remove();
+      const svg = root.append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMid meet');
+      if (state.view === 'multiples') renderMultiples(svg, width, height, animate ? 650 : 0);
+      else renderNormalized(svg, width, height, animate ? 900 : 0);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (state.view === btn.dataset.view) return;
+      state.view = btn.dataset.view;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.view === state.view;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      updateChrome();
+      requestAnimationFrame(() => render(true));
+    }));
+    document.querySelectorAll('.seg-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (state.filter === btn.dataset.filter) return;
+      state.filter = btn.dataset.filter;
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === state.filter));
+      render(true);
+    }));
+
+    let resizeRaf = null;
+    let lastSize = '';
+    new ResizeObserver(() => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        const rect = vizEl.getBoundingClientRect();
+        if (`${Math.round(rect.width)}x${Math.round(rect.height)}` !== lastSize) render(false);
+      });
+    }).observe(vizEl);
+
+    render(true);
+  </script>
+</body>
+</html>

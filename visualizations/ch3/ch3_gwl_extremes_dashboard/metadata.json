@@ -1,0 +1,13 @@
+{
+  "id": "ch3_gwl_extremes_dashboard",
+  "title": "全球暖化程度 GWL 1.5–4℃ 下臺灣 9 項關鍵氣候指標變化",
+  "chapter": "ch3",
+  "topics": ["global_warming_level", "extreme_heat", "cold_wave", "extreme_rainfall", "drought"],
+  "format": "d3-html",
+  "entrypoint": "index.html",
+  "height": 600,
+  "source": "國家氣候變遷科學報告 2024 第三章 3.2、3.3、3.5 節（圖 3.2.3、3.3.3、3.5.1–3.5.22，p.218–253）",
+  "source_url": "https://tccip.ncdr.nat.gov.tw/",
+  "unit": "℃ / 天 / %",
+  "draft": false
+}

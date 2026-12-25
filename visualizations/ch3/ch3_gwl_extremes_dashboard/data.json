@@ -1,0 +1,25 @@
+{
+  "baseline": "1995–2014（GWL 1℃）",
+  "levels": [1.5, 2, 3, 4],
+  "indicators": [
+    {"id": "tmean", "group": "temp", "name": "年平均溫度", "abbr": "ΔT", "unit": "℃", "values": [0.6, 1.1, 1.9, 2.7],
+     "stat": "模式中位數", "definition": "臺灣年平均溫度相對基期的變化", "agreement": "模式一致性高；北部增溫略大於南部", "page": "p.218（圖 3.2.3）"},
+    {"id": "tx36", "group": "heat", "name": "高溫 36℃ 日數", "abbr": "TX36", "unit": "天", "values": [5.4, 10.6, 28, 54.5],
+     "stat": "模式中位數", "definition": "每年日最高溫 ≥ 36℃ 天數（僅海拔 500 m 以下網格）", "agreement": "GWL 1.5℃ 不少區域無顯著增加；其他 GWL 除屏東南部外顯著且一致增加。SSP5-8.5 長期全臺 +74.6 天（第 95 百分位 +135.2 天）", "page": "p.234（圖 3.5.1）"},
+    {"id": "hwdi", "group": "heat", "name": "熱浪持續天數", "abbr": "HWDI", "unit": "天", "values": [13, 28, 57, 88],
+     "stat": "模式中位數", "definition": "連續 ≥ 3 天日最高溫高於基期第 95 百分位之事件總天數", "agreement": "GWL 4℃ 中、南部增加更顯著；SSP5-8.5 與 SSP1-2.6 長期相差 87 天（高度一致）", "page": "p.234（圖 3.5.3）"},
+    {"id": "tnx", "group": "temp", "name": "日最低溫極大值", "abbr": "TNx", "unit": "℃", "values": [1, 1.5, 2.4, 3.3],
+     "stat": "模式中位數", "definition": "每年日最低溫的最大值，常發生在夏季夜晚", "agreement": "除 GWL 1.5℃ 一致性較低外，其他皆為高模式一致性", "page": "p.237（圖 3.5.5）"},
+    {"id": "tnn", "group": "temp", "name": "日最低溫極小值", "abbr": "TNn", "unit": "℃", "values": [0.7, 1.3, 2.1, 3],
+     "stat": "模式中位數", "definition": "每年日最低溫的最小值，通常出現在冬季", "agreement": "所有 GWL 皆為高模式一致性；GWL 4℃ 增溫以西部較嚴重", "page": "p.240（圖 3.5.9）"},
+    {"id": "cwdi", "group": "cold", "name": "寒潮持續天數", "abbr": "CWDI", "unit": "天", "values": [-4.1, -6.6, -8.8, -10],
+     "stat": "模式中位數", "definition": "連續 ≥ 3 天日低溫低於基期第 5 百分位之事件，平均每年總天數", "agreement": "臺灣受寒潮爆發影響機率較小，採樣不足使多模式一致性低、不確定性高", "page": "p.240（圖 3.5.7）"},
+    {"id": "prcp", "group": "rain", "name": "年平均降雨", "abbr": "PR", "unit": "%", "values": [1.6, 2.6, 5.3, 14],
+     "stat": "系集平均", "definition": "全臺年平均降雨相對基期的變化率", "agreement": "GWL 2℃ 以下無明顯趨勢；GWL 4℃ 西南部可增加 30% 以上且一致性高；模式差異隨暖化擴大", "page": "p.223（圖 3.3.3）"},
+    {"id": "rx1day", "group": "rain", "name": "最大一日雨量", "abbr": "Rx1day", "unit": "%", "values": [8, 10, 14.1, 28.6],
+     "stat": "系集平均", "definition": "年最大一日降雨量相對基期的變化率", "agreement": "GWL 1.5–2℃ 多數區域低一致性；GWL 4℃ 幾乎全臺高一致性增加", "page": "p.246–247（圖 3.5.15）"},
+    {"id": "cdd", "group": "dry", "name": "連續不降雨日", "abbr": "CDD", "unit": "%", "values": [4.1, 4.8, 8.5, 10.3],
+     "stat": "全臺平均", "definition": "最長連續不降雨日數相對基期的變化率", "agreement": "模式一致範圍隨暖化擴大；GWL 4℃ 部分南部地區及山區具一致性", "page": "p.253（圖 3.5.22）"}
+  ],
+  "source": "國家氣候變遷科學報告 2024 第三章 3.2、3.3、3.5 節（CMIP6 統計降尺度；國家災害防救科技中心 2023 關鍵指標圖集）"
+}

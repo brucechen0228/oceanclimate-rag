@@ -22,6 +22,13 @@ def test_ch2_documents_and_charts_linked():
         for cid in m['chart_ids']:
             assert cid in cat
 
+def test_ch3_documents_and_charts_linked():
+    ch3_docs = [m for _, m in load_documents() if m.get('chapter') == 'ch3']
+    assert len(ch3_docs) == 8
+    cat = registry.catalog()
+    linked = {cid for m in ch3_docs for cid in m.get('chart_ids', [])}
+    assert linked == {cid for cid, m in cat.items() if m.get('chapter') == 'ch3'}
+
 def test_catalog():
     assert isinstance(registry.catalog(), dict)
 
