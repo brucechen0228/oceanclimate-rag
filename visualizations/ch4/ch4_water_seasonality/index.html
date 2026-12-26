@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>水資源：豐枯水期的雨量、流量與連續不降雨日變化</title>
+  <title>水資源：豐枯水期的雨量、流量與乾旱指標變化</title>
   <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
   <style>
     :root {
@@ -131,7 +131,7 @@
   <div class="app-shell" id="appShell">
     <div class="header">
       <div class="title-group">
-        <h1>水資源：豐枯水期的雨量、流量與連續不降雨日變化</h1>
+        <h1>水資源：豐枯水期的雨量、流量與乾旱指標變化</h1>
         <p class="subtitle" id="subtitleText"></p>
       </div>
       <span class="badge-pill" id="badge"></span>
@@ -141,6 +141,7 @@
       <div class="tabs" role="tablist" aria-label="檢視模式">
         <button class="tab-btn active" data-view="change" role="tab" aria-selected="true">豐枯水期變化</button>
         <button class="tab-btn" data-view="cdd" role="tab" aria-selected="false">連續不降雨日</button>
+        <button class="tab-btn" data-view="q85" role="tab" aria-selected="false">低流量天數</button>
         <button class="tab-btn" data-view="now" role="tab" aria-selected="false">現況豐枯比例</button>
       </div>
       <div class="segs">
@@ -711,6 +712,29 @@
       "SSP5-8.5": 15.9,
       "GWL 2℃": 13.7
     }
+  ],
+  "q85": [
+    {
+      "region": "北",
+      "base_days": 54,
+      "SSP2-4.5": 33.6,
+      "SSP5-8.5": 44.1,
+      "GWL 2℃": 41.2
+    },
+    {
+      "region": "中",
+      "base_days": 53,
+      "SSP2-4.5": 35.0,
+      "SSP5-8.5": 44.2,
+      "GWL 2℃": 42.7
+    },
+    {
+      "region": "南",
+      "base_days": 54,
+      "SSP2-4.5": 54.2,
+      "SSP5-8.5": 63.0,
+      "GWL 2℃": 52.8
+    }
   ]
 };
 
@@ -819,17 +843,18 @@
         `<div class="tt-note">${state.scen.startsWith('RCP') ? 'AR5，世紀中 2036–2065 年' : 'AR6，相對 1995–2014 年'}</div>`);
     }
 
-    function drawCdd(svg, w, h, dur) {
+    function drawDays(svg, w, h, dur) {
+      const rows = DATA[state.view], top = state.view === 'q85' ? 72 : 24;
       const m = { top: 20, right: 20, bottom: 52, left: 56 }, iw = w - m.left - m.right, ih = h - m.top - m.bottom, ks = Object.keys(S_COL);
-      const x0 = d3.scaleBand().domain(DATA.cdd.map(d => d.region)).range([0, iw]).padding(0.28), x1 = d3.scaleBand().domain(ks).range([0, x0.bandwidth()]).padding(0.12);
-      const y = d3.scaleLinear().domain([0, 24]).range([ih, 0]), g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+      const x0 = d3.scaleBand().domain(rows.map(d => d.region)).range([0, iw]).padding(0.28), x1 = d3.scaleBand().domain(ks).range([0, x0.bandwidth()]).padding(0.12);
+      const y = d3.scaleLinear().domain([0, top]).range([ih, 0]), g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
       g.append('g').attr('class', 'grid').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''));
       g.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(d => (d ? '+' : '') + d + '%'));
-      DATA.cdd.forEach(d => {
+      rows.forEach(d => {
         const cx = x0(d.region) + x0.bandwidth() / 2;
         txt(g, cx, ih + 20, d.region + '部', { anchor: 'middle', size: 13, weight: 700, fill: C.ink }); txt(g, cx, ih + 37, `基期約 ${d.base_days} 日`, { anchor: 'middle', size: 11 });
       });
-      const b = g.selectAll('g.b').data(DATA.cdd.flatMap(d => ks.map(k => ({ d, k, v: d[k] })))).join('g').attr('transform', o => `translate(${x0(o.d.region) + x1(o.k)},0)`);
+      const b = g.selectAll('g.b').data(rows.flatMap(d => ks.map(k => ({ d, k, v: d[k] })))).join('g').attr('transform', o => `translate(${x0(o.d.region) + x1(o.k)},0)`);
       b.append('rect').attr('width', x1.bandwidth()).attr('y', ih).attr('height', 0).attr('rx', 2).attr('fill', o => S_COL[o.k]).transition().duration(dur).attr('y', o => y(o.v)).attr('height', o => ih - y(o.v));
       b.append('text').attr('x', x1.bandwidth() / 2).attr('y', o => y(o.v) - 6).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('font-weight', 700).attr('fill', o => o.k === 'SSP2-4.5' ? '#A85D06' : S_COL[o.k]).text(o => '+' + o.v.toFixed(1) + '%');
       tip(b, o => `<div class="tt-title">${o.d.region}部｜${o.k}</div>` + ttRows([['基期日數', `約 ${o.d.base_days} 日`], ['增加', `+${o.v.toFixed(1)}%`], ['換算*', `約多 ${(o.d.base_days * o.v / 100).toFixed(1)} 日`]]) + '<div class="tt-note">*依原文數值換算，非原文欄位。</div>');
@@ -840,9 +865,13 @@
         subtitle: () => `${state.scen}${state.scen.startsWith('RCP') ? ' 世紀中' : ''}：${state.metric === 'flow' ? '河川流量' : '降雨量'}的豐、枯水期變化｜橫軸固定，可切換情境比較`,
         caveat: '註：多數色帶橫跨 0，代表模式對增減看法不一；雨量僅全年有範圍。', source: '來源：國家氣候變遷科學報告 2024 第四章表 4.1.3.2、4.1.3.3（p.288–289）',
         legend: () => [...['annual', 'wet', 'dry'].map(k => [`background:${M_COL[k]}`, M_NAME[k]]), [null, '圓點與數字＝模式中位數｜色帶＝模式 5%–95% 範圍']] },
-      cdd: { draw: drawCdd, badge: '未來推估｜基期 1995–2014',
+      cdd: { draw: drawDays, badge: '未來推估｜基期 1995–2014',
         subtitle: () => '連續不降雨日數的增加幅度：北、中、南三區在所有情境下都變長',
         caveat: '註：日雨量低於 1.0 mm 視為不降雨；報告未提供東部。', source: '來源：國家氣候變遷科學報告 2024 第四章 4.1.2 節（p.279–280）',
+        legend: () => Object.entries(S_COL).map(([k, c]) => [`border-radius:2px;background:${c}`, k + (k.startsWith('SSP') ? '（2041–2060）' : '')]) },
+      q85: { draw: drawDays, badge: '未來推估｜基期 1995–2014',
+        subtitle: () => '河川流量低於基期 Q85（低流量門檻）的天數增幅：南部在三種情境下都增加 50% 以上',
+        caveat: '註：Q85＝有 85% 的時間流量會超過的水量；報告未提供東部。', source: '來源：國家氣候變遷科學報告 2024 第四章圖 4.1.2.5（p.284–285）',
         legend: () => Object.entries(S_COL).map(([k, c]) => [`border-radius:2px;background:${c}`, k + (k.startsWith('SSP') ? '（2041–2060）' : '')]) },
       now: { draw: drawNow, badge: '歷史統計｜1949–2022', observed: true,
         subtitle: () => '各區河川流量的豐枯比例：南部枯水期只占 11%，最依賴豐水期蓄水',

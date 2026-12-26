@@ -156,7 +156,7 @@ oceanclimate-rag/
 
 | 圖表 ID（`format: d3-html`） | 高度 | 對應知識庫文件 | 核心內容與互動功能 |
 | --- | --- | --- | --- |
-| `ch4_water_seasonality` | `610px` | `knowledge/ch4/water_resources.md` | 3 分頁：各區豐枯水期流量／雨量變化與模式範圍（可切換 4 種情境）、連續不降雨日增幅、現況豐枯比例（南部枯水期僅 `11%`）（p.279–289）。 |
+| `ch4_water_seasonality` | `610px` | `knowledge/ch4/water_resources.md` | 4 分頁：各區豐枯水期流量／雨量變化與模式範圍（可切換 4 種情境）、連續不降雨日增幅、低流量天數增幅、現況豐枯比例（南部枯水期僅 `11%`）（p.279–289）。 |
 | `ch4_slope_collapse` | `520px` | `knowledge/ch4/slope_disaster.md` | 北、中、南部集水區平均崩塌率區間圖，含地區聚焦（圖 4.2.2.1，p.314–316）。 |
 | `ch4_coastal_inundation` | `610px` | `knowledge/ch4/coastal_impacts.md` | 2 分頁：GWL 1.5℃ vs. 2℃ 縣市淹沒占比啞鈴圖（雲林縣 `4.30%` 最高，可排序、地圖聯動）、颱風暴潮與巨浪級距變化（表 4.3.2.1，p.333、336）。 |
 | `ch4_food_production` | `560px` | `knowledge/ch4/food_security.md` | 2 分頁：水稻與玉米產量改變率（RCP8.5 世紀末 `−18%`／`−17%`）、2007–2021 年養殖漁業重大災損，可切換線性／對數刻度（p.354–355、375–377）。 |
