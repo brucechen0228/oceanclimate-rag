@@ -12,7 +12,7 @@ OceanClimate RAG 結合 Retrieval-Augmented Generation（RAG）與互動式資�
 
 - **第二章：臺灣氣候變遷分析（`ch2`｜已完成正式資料與 4 組 D3.js v7 互動圖表）**：涵蓋過去歷史觀測趨勢，包含沿海海平面上升與地層下陷、周邊海域海溫階段變遷與海洋酸化、百年測站氣溫趨勢與日夜溫差縮小，以及夏長冬短季節變遷。
 - **第三章：臺灣未來氣候變遷推估（`ch3`｜已完成正式資料與 5 組 D3.js v7 互動圖表）**：依據 CMIP6 統計降尺度 SSP 情境與全球暖化程度（GWL）之臺灣未來氣溫、季節長度、降雨、極端高低溫、極端降雨與乾旱、颱風、海平面與空氣品質推估。
-- **第四章：臺灣氣候變遷衝擊（`ch4`｜待組員補齊）**：彙編氣候變遷對臺灣水資源與淹水、坡地與海岸、糧食生產、陸域與海域生態、人類健康與城鄉規劃之領域衝擊。
+- **第四章：臺灣氣候變遷衝擊（`ch4`｜已完成正式資料與 5 組 D3.js v7 互動圖表）**：彙編氣候變遷對臺灣水資源與淹水、坡地與海岸、糧食生產、陸域與海域生態、人類健康與城鄉規劃之領域衝擊。
 
 設計目標是讓核心 RAG 與各章節圖表能平行開發：組員只需依規範提交對應章節的文件與圖表，不必修改核心 RAG 程式。
 
@@ -76,7 +76,14 @@ oceanclimate-rag/
 │   │   ├── typhoon_projection.md
 │   │   ├── sea_level_projection.md
 │   │   └── air_quality_projection.md
-│   ├── ch4/                   # 第四章：臺灣氣候變遷衝擊（待補齊）
+│   ├── ch4/                   # 第四章：臺灣氣候變遷衝擊（7 份正式文件＋template.md）
+│   │   ├── water_resources.md
+│   │   ├── slope_disaster.md
+│   │   ├── coastal_impacts.md
+│   │   ├── food_security.md
+│   │   ├── ecosystem_impacts.md
+│   │   ├── health_impacts.md
+│   │   └── urban_rural_impacts.md
 │   └── global/                # 跨章節／全球背景參考文件
 ├── visualizations/
 │   ├── registry.py            # 自動發現與載入圖表（支援 plotly-json 與 d3-html）
@@ -94,12 +101,18 @@ oceanclimate-rag/
 │   │   ├── ch3_rainfall_projection/
 │   │   ├── ch3_typhoon_projection/
 │   │   └── ch3_sea_level_projection/
-│   └── ch4/                   # 第四章圖表目錄（完成後須附 CHART_GUIDE.md）
+│   └── ch4/                   # 第四章 5 組自包含 D3.js v7 互動圖表與說明
+│       ├── CHART_GUIDE.md     # 第四章動態圖表操作說明與視覺化設計理論
+│       ├── ch4_water_seasonality/
+│       ├── ch4_slope_collapse/
+│       ├── ch4_coastal_inundation/
+│       ├── ch4_food_production/
+│       └── ch4_forest_shift/
 ├── data/                      # 規格文件與組員原始資料（可依章節建立子目錄）
 ├── scripts/
 │   ├── ingest.py              # 建立／更新向量索引
 │   └── calibrate.py           # 校準 RAG_MAX_DISTANCE 相關性門檻
-├── tests/test_core.py         # 單元測試（20 項）
+├── tests/test_core.py         # 單元測試（21 項）
 ├── storage/                   # 執行後產生，不提交 Git
 ├── .env.example               # 環境設定範本
 ├── .gitignore
@@ -136,6 +149,22 @@ oceanclimate-rag/
 `knowledge/ch3/overview_and_methods.md`（降尺度資料、IPCC 各版本比較與本章摘要）與 `air_quality_projection.md`（GWL 2℃／4℃ 空氣品質）亦已納入索引。
 
 > 完整操作步驟、互動功能與對應資訊視覺化理論依據請見 [visualizations/ch3/CHART_GUIDE.md](visualizations/ch3/CHART_GUIDE.md)。
+
+### 已收錄之第四章知識庫與互動圖表
+
+資料來源均為《國家氣候變遷科學報告 2024》第四章〈臺灣氣候變遷衝擊〉（p.269–527）。各領域使用的情境與基期不同，並同時包含**未來推估**與**歷史統計**，圖表右上角徽章會標示類型：
+
+| 圖表 ID（`format: d3-html`） | 高度 | 對應知識庫文件 | 核心內容與互動功能 |
+| --- | --- | --- | --- |
+| `ch4_water_seasonality` | `610px` | `knowledge/ch4/water_resources.md` | 3 分頁：各區豐枯水期流量／雨量變化與模式範圍（可切換 4 種情境）、連續不降雨日增幅、現況豐枯比例（南部枯水期僅 `11%`）（p.279–289）。 |
+| `ch4_slope_collapse` | `520px` | `knowledge/ch4/slope_disaster.md` | 北、中、南部集水區平均崩塌率區間圖，含地區聚焦（圖 4.2.2.1，p.314–316）。 |
+| `ch4_coastal_inundation` | `610px` | `knowledge/ch4/coastal_impacts.md` | 2 分頁：GWL 1.5℃ vs. 2℃ 縣市淹沒占比啞鈴圖（雲林縣 `4.30%` 最高，可排序、地圖聯動）、颱風暴潮與巨浪級距變化（表 4.3.2.1，p.333、336）。 |
+| `ch4_food_production` | `560px` | `knowledge/ch4/food_security.md` | 2 分頁：水稻與玉米產量改變率（RCP8.5 世紀末 `−18%`／`−17%`）、2007–2021 年養殖漁業重大災損，可切換線性／對數刻度（p.354–355、375–377）。 |
+| `ch4_forest_shift` | `570px` | `knowledge/ch4/ecosystem_impacts.md` | 2 分頁：4 種高海拔森林 2100 年剩餘適生面積（臺灣水青岡 RCP8.5 僅 `0.87%`）、適生海拔上移（p.411、417–418）。 |
+
+`knowledge/ch4/health_impacts.md`（人類健康）與 `urban_rural_impacts.md`（城鄉）亦已納入索引，未另製圖表。
+
+> 完整操作步驟、互動功能與對應資訊視覺化理論依據請見 [visualizations/ch4/CHART_GUIDE.md](visualizations/ch4/CHART_GUIDE.md)。
 
 ## 4. 快速開始 Quick Start
 
@@ -251,6 +280,8 @@ python -m streamlit run app.py
 - 「臺灣近 50 年夏長冬短的趨勢為何？哪個測站夏季延長最多、冬季縮短最多？」
 - 「在不同 SSP 情境下，臺灣本世紀末會增溫多少？SSP1-2.6 和 SSP5-8.5 相差多少？」（第三章）
 - 「本世紀末基隆和高雄的海平面在不同排放情境下預計上升多少？」（第三章）
+- 「全球暖化 2℃ 時，臺灣哪些縣市的海平面上升淹沒面積占比最高？」（第四章）
+- 「到 2100 年，臺灣水青岡等高海拔森林的適生面積還剩多少？」（第四章）
 
 回答內容取決於實際索引的文件。選擇「全部章節」時不限制章節；選擇特定章節（`ch2`、`ch3`、`ch4`）時會同時檢索該章節與 `global` 背景文件。
 
@@ -498,9 +529,9 @@ git push -u origin feature/ch3
 python -m pytest -q
 ```
 
-現有 20 項離線單元測試（不需金鑰、不連網）涵蓋：
+現有 21 項離線單元測試（不需金鑰、不連網）涵蓋：
 - 結構化切塊（含基本重疊切塊、Markdown 標題路徑、不產出純標題段落、表格保留／重複表頭與無標題 PDF 純文字）
-- 文件草稿排除、第二章 4 份文件／4 組圖表連結驗證，以及第三章 8 份文件與 5 組圖表的雙向連結驗證
+- 文件草稿排除、第二章 4 份文件／4 組圖表連結驗證，以及第三章 8 份文件與 5 組圖表、第四章 7 份文件與 5 組圖表的雙向連結驗證
 - Registry 掃描、`d3-html` 載入與預設高度、草稿／示意圖表排除、重複 ID、路徑穿越、不支援格式與 `plotly-json` 向下相容
 - 後端 `/api/charts`、`/api/charts/{chart_id}`（含 `404`）與 `/api/chat` 各類 OpenAI／Gemini API 錯誤狀態碼（`502`/`429`/`504`）
 - 引用正規化與失敗重試、相關性門檻過濾不呼叫對話模型，以及追問改寫、移除舊引用標記與 `history` 超過 3 筆回傳 `422`

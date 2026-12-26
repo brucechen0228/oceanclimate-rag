@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>海岸衝擊：各縣市海平面溢淹與颱風暴潮、巨浪變化</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+      --proj: #7C3AED;
+      --proj-soft: #F3EEFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 610px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ocean); line-height: 1.25; }
+    .title-group .subtitle { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+
+    .badge-pill {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--proj);
+      background: var(--proj-soft); border: 1px solid #DDD0FB;
+      padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; margin-bottom: 8px; flex-shrink: 0; flex-wrap: nowrap;
+    }
+
+    .tabs { display: flex; gap: 4px; }
+    .tab-btn {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+
+    .seg-group { display: inline-flex; background: #E2E8F0; padding: 2px; border-radius: 7px; gap: 2px; }
+    .seg-btn {
+      appearance: none; border: none; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 5px;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .seg-btn.active { background: #FFFFFF; color: var(--ocean); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+
+    .body-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .map-panel { width: 27%; min-width: 170px; position: relative; background: #F8FBFE; border: 1px solid var(--border); border-radius: 9px; }
+    .viz-panel { flex: 1; min-width: 0; position: relative; }
+    .map-panel svg, .viz-panel svg { width: 100%; height: 100%; display: block; }
+
+    .legend-footer {
+      flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--slate);
+    }
+    .legend-items { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .source-note { font-size: 9.8px; color: var(--slate); line-height: 1.35; display: flex; justify-content: space-between; gap: 8px; }
+    .caveat { color: #9A3412; font-weight: 600; }
+
+    .tooltip {
+      position: absolute; pointer-events: none; opacity: 0; background: rgba(15, 23, 42, 0.95); color: #F8FAFC;
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45; max-width: 300px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25); transition: opacity 0.1s ease; z-index: 25;
+    }
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid { display: grid; grid-template-columns: auto auto auto; gap: 1px 10px; font-variant-numeric: tabular-nums; }
+    .tooltip .tt-h { color: #94A3B8; font-size: 10px; }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-note { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1; font-size: 10px; }
+
+    .axis text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .seg-btn { font-size: 10px; padding: 3px 6px; }
+      .title-group h1 { font-size: 14.5px; }
+      .map-panel { display: none; }
+    }
+    .badge-pill.obs { color: #0F766E; background: #E6F7F4; border-color: #B5E4DC; }
+    .seg-group[hidden], .map-panel[hidden] { display: none; }
+    .segs { display: flex; gap: 6px; }
+    .tab-btn:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--proj); outline-offset: 1px; }
+    .tooltip .tt-grid.two { grid-template-columns: auto auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>海岸衝擊：各縣市海平面溢淹與颱風暴潮、巨浪變化</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill" id="badge"></span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="檢視模式">
+        <button class="tab-btn active" data-view="flood" role="tab" aria-selected="true">海平面上升溢淹</button>
+        <button class="tab-btn" data-view="storm" role="tab" aria-selected="false">颱風暴潮與巨浪</button>
+      </div>
+      <div class="segs">
+        <div class="seg-group" role="group" aria-label="排序" data-show="flood">
+          <button class="seg-btn" data-key="sort" data-val="pct">2℃ 占比</button>
+          <button class="seg-btn" data-key="sort" data-val="inc">增加量</button>
+          <button class="seg-btn" data-key="sort" data-val="geo">地理順序</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="body-split">
+      <div class="map-panel" id="mapPanel"></div>
+      <div class="viz-panel" id="vizPanel"></div>
+    </div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="caveat" id="caveatText"></span>
+        <span id="sourceText"></span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    // Embedded copy of data.json (Streamlit renders this file through srcdoc, so fetch() is unavailable).
+    const DATA = {
+  "counties": [
+    {
+      "name": "基隆市",
+      "area_km2": 133,
+      "lon": 121.75,
+      "lat": 25.14,
+      "gwl15": {
+        "pct": 1.51,
+        "depth": "0.5m至1.0m"
+      },
+      "gwl20": {
+        "pct": 2.26,
+        "depth": "0.5m至1.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "新北市",
+      "area_km2": 2053,
+      "lon": 121.45,
+      "lat": 25.18,
+      "gwl15": {
+        "pct": 0.79,
+        "depth": "1.5m至2.0m"
+      },
+      "gwl20": {
+        "pct": 1.5,
+        "depth": "1.5m至2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "桃園市",
+      "area_km2": 1221,
+      "lon": 121.13,
+      "lat": 25.07,
+      "gwl15": {
+        "pct": 0.78,
+        "depth": "1.0m至1.5m"
+      },
+      "gwl20": {
+        "pct": 1.0,
+        "depth": ">2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "新竹縣市",
+      "area_km2": 1532,
+      "lon": 120.95,
+      "lat": 24.83,
+      "gwl15": {
+        "pct": 0.83,
+        "depth": "0.5m至1.0m"
+      },
+      "gwl20": {
+        "pct": 1.09,
+        "depth": ">2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "苗栗縣",
+      "area_km2": 1820,
+      "lon": 120.75,
+      "lat": 24.62,
+      "gwl15": {
+        "pct": 1.33,
+        "depth": "1.0m至1.5m"
+      },
+      "gwl20": {
+        "pct": 1.61,
+        "depth": "1.0m至1.5m"
+      },
+      "flag": null
+    },
+    {
+      "name": "臺中市",
+      "area_km2": 2215,
+      "lon": 120.55,
+      "lat": 24.3,
+      "gwl15": {
+        "pct": 0.84,
+        "depth": "0.5m至1.0m"
+      },
+      "gwl20": {
+        "pct": 0.91,
+        "depth": "0.5m至1.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "彰化縣",
+      "area_km2": 1074,
+      "lon": 120.38,
+      "lat": 24.0,
+      "gwl15": {
+        "pct": 2.4,
+        "depth": "1.5m至2.0m"
+      },
+      "gwl20": {
+        "pct": 2.89,
+        "depth": "1.5m至2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "雲林縣",
+      "area_km2": 1291,
+      "lon": 120.22,
+      "lat": 23.72,
+      "gwl15": {
+        "pct": 2.71,
+        "depth": ">2.0m"
+      },
+      "gwl20": {
+        "pct": 4.3,
+        "depth": ">2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "嘉義縣市",
+      "area_km2": 1964,
+      "lon": 120.16,
+      "lat": 23.42,
+      "gwl15": {
+        "pct": 0.85,
+        "depth": ">2.0m"
+      },
+      "gwl20": {
+        "pct": 1.4,
+        "depth": ">2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "臺南市",
+      "area_km2": 2192,
+      "lon": 120.09,
+      "lat": 23.08,
+      "gwl15": {
+        "pct": 2.52,
+        "depth": "0.5m至1.0m"
+      },
+      "gwl20": {
+        "pct": 3.29,
+        "depth": "1.5m至2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "高雄市",
+      "area_km2": 2952,
+      "lon": 120.28,
+      "lat": 22.65,
+      "gwl15": {
+        "pct": 0.08,
+        "depth": "0.5m至1.0m"
+      },
+      "gwl20": {
+        "pct": 0.48,
+        "depth": "1.5m至2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "屏東縣",
+      "area_km2": 2776,
+      "lon": 120.6,
+      "lat": 22.35,
+      "gwl15": {
+        "pct": 0.45,
+        "depth": "0.5m至1.0m"
+      },
+      "gwl20": {
+        "pct": 1.04,
+        "depth": "1.0m至1.5m"
+      },
+      "flag": null
+    },
+    {
+      "name": "宜蘭縣",
+      "area_km2": 2144,
+      "lon": 121.83,
+      "lat": 24.7,
+      "gwl15": {
+        "pct": 0.43,
+        "depth": "0.5m至1.0m"
+      },
+      "gwl20": {
+        "pct": 0.56,
+        "depth": "0.5m至1.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "花蓮縣",
+      "area_km2": 4629,
+      "lon": 121.62,
+      "lat": 23.97,
+      "gwl15": {
+        "pct": 0.11,
+        "depth": "1.0m至1.5m"
+      },
+      "gwl20": {
+        "pct": 0.3,
+        "depth": "1.5m至2.0m"
+      },
+      "flag": null
+    },
+    {
+      "name": "臺東縣",
+      "area_km2": 3515,
+      "lon": 121.17,
+      "lat": 22.75,
+      "gwl15": {
+        "pct": 1.24,
+        "depth": ">2.0m"
+      },
+      "gwl20": {
+        "pct": 0.82,
+        "depth": "1.5m至2.0m"
+      },
+      "flag": "原表 1.5℃ 高於 2℃，與其他縣市相反，疑為誤植，保留原值。"
+    }
+  ],
+  "levels": [
+    "極低",
+    "低",
+    "中",
+    "高",
+    "極高"
+  ],
+  "storm": [
+    {
+      "name": "颱風暴潮偏差",
+      "note": "極高級距（>1.2m）的海岸線增加 12.5%",
+      "ranges": [
+        "≦0.3m",
+        "0.3m至0.6m",
+        "0.6m至0.9m",
+        "0.9m至1.2m",
+        ">1.2m"
+      ],
+      "change": [
+        0.0,
+        -5.8,
+        -6.0,
+        -0.7,
+        12.5
+      ]
+    },
+    {
+      "name": "颱風巨浪（風浪）",
+      "note": "極高級距（>12.0m）的海岸線增加 3.6%",
+      "ranges": [
+        "≦3.0m",
+        "3.0m至6.0m",
+        "6.0m至9.0m",
+        "9.0m至12.0m",
+        ">12.0m"
+      ],
+      "change": [
+        -0.9,
+        -0.2,
+        -1.9,
+        -0.7,
+        3.6
+      ]
+    }
+  ]
+};
+
+    const C = { ocean: '#0F4C81', warm: '#C0392B', teal: '#16A085', slate: '#64748B', ink: '#0F172A', muted: '#475569', proj: '#7C3AED' };
+    const $ = id => document.getElementById(id);
+    const shellEl = $('appShell'), vizEl = $('vizPanel'), mapEl = $('mapPanel'), tooltipEl = $('tooltip');
+    const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const signed = (v, digits = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
+
+    function moveTooltip(event) {
+      const s = shellEl.getBoundingClientRect(), t = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - s.left + 12, top = event.clientY - s.top - 10;
+      if (left + t.width > s.width - 8) left = event.clientX - s.left - t.width - 12;
+      if (top + t.height > s.height - 8) top = s.height - t.height - 8;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+    function showTooltip(event, html) { tooltipEl.innerHTML = html; tooltipEl.style.opacity = '1'; moveTooltip(event); }
+    function hideTooltip() { tooltipEl.style.opacity = '0'; }
+    const tip = (sel, html) => sel.style('cursor', 'pointer')
+      .on('mouseenter.tip', (e, d) => showTooltip(e, html(d))).on('mousemove.tip', moveTooltip).on('mouseleave.tip', hideTooltip);
+    const ttRows = rows => `<div class="tt-grid two">${rows.map(r => `<span class="tt-k">${r[0]}</span><span class="tt-v">${r[1]}</span>`).join('')}</div>`;
+
+    function txt(parent, x, y, text, o = {}) {
+      const t = parent.append('text').attr('x', x).attr('y', y).attr('font-size', o.size || 10.5).attr('fill', o.fill || C.muted)
+        .attr('font-weight', o.weight || 400).attr('text-anchor', o.anchor || 'start').text(text);
+      if (o.halo) t.style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px');
+      return t;
+    }
+
+    function updateChrome() {
+      const v = VIEWS[state.view];
+      $('subtitleText').textContent = v.subtitle();
+      $('caveatText').textContent = v.caveat;
+      $('sourceText').textContent = v.source;
+      $('legendItems').innerHTML = v.legend().map(l =>
+        `<span class="legend-item">${l[0] ? `<span class="swatch" style="${l[0]}"></span>` : ''}${l[1]}</span>`).join('');
+      const b = $('badge'); b.textContent = v.badge; b.classList.toggle('obs', !!v.observed);
+      if (mapEl) mapEl.hidden = !v.map;
+      document.querySelectorAll('.tab-btn').forEach(el => {
+        const on = el.dataset.view === state.view; el.classList.toggle('active', on); el.setAttribute('aria-selected', on);
+      });
+      document.querySelectorAll('.seg-group').forEach(g => { g.hidden = !g.dataset.show.split(' ').includes(state.view); });
+      document.querySelectorAll('.seg-btn').forEach(el => {
+        const on = state[el.dataset.key] === el.dataset.val; el.classList.toggle('active', on); el.setAttribute('aria-pressed', on);
+      });
+    }
+
+    function render(animate) {
+      hideTooltip();
+      updateChrome();
+      const r = vizEl.getBoundingClientRect();
+      if (r.width < 20) return;
+      vizEl.innerHTML = '';
+      const svg = d3.select(vizEl).append('svg').attr('viewBox', `0 0 ${r.width} ${r.height}`).attr('role', 'img').attr('aria-label', document.title);
+      VIEWS[state.view].draw(svg, r.width, r.height, animate && !REDUCED ? 700 : 0);
+      if (mapEl && !mapEl.hidden) drawMap();
+    }
+
+    const G15 = '#F2A65A', G20 = '#B5301F';
+    const DEPTHS = ['0.5m至1.0m', '1.0m至1.5m', '1.5m至2.0m', '>2.0m'];
+    const DEPTH_COL = ['#D6E6F5', '#94BFE3', '#4684BD', '#0F3F70'];
+    const state = { view: 'flood', sort: 'pct', hover: null };
+    const TAIWAN_GEOJSON = {
+      "type": "FeatureCollection",
+      "features": [
+        { "type": "Feature", "properties": { "name": "臺灣本島" }, "geometry": { "type": "Polygon", "coordinates": [[
+          [121.54, 25.30], [121.74, 25.16], [121.99, 25.01], [121.87, 24.86],
+          [121.84, 24.60], [121.73, 24.32], [121.63, 24.00], [121.55, 23.62],
+          [121.41, 23.12], [121.20, 22.80], [120.95, 22.40], [120.89, 22.10],
+          [120.85, 21.90], [120.72, 21.93], [120.69, 22.08], [120.55, 22.36],
+          [120.38, 22.50], [120.26, 22.64], [120.16, 22.94], [120.05, 23.16],
+          [120.11, 23.45], [120.14, 23.68], [120.26, 23.92], [120.46, 24.24],
+          [120.64, 24.52], [120.91, 24.84], [121.08, 25.04], [121.38, 25.18],
+          [121.54, 25.30]
+        ]] } },
+        { "type": "Feature", "properties": { "name": "澎湖" }, "geometry": { "type": "Polygon", "coordinates": [[
+          [119.50, 23.62], [119.65, 23.62], [119.66, 23.50], [119.52, 23.49], [119.50, 23.62]
+        ]] } },
+        { "type": "Feature", "properties": { "name": "蘭嶼" }, "geometry": { "type": "Polygon", "coordinates": [[
+          [121.48, 22.09], [121.58, 22.07], [121.57, 22.00], [121.49, 22.02], [121.48, 22.09]
+        ]] } }
+      ]
+    };
+    const DSHORT = { '0.5m至1.0m': '0.5–1.0', '1.0m至1.5m': '1.0–1.5', '1.5m至2.0m': '1.5–2.0', '>2.0m': '>2.0' };
+    const km2 = (d, k) => (d.area_km2 * d[k].pct / 100).toFixed(1);
+    const countyTip = d => `<div class="tt-title">${d.name}｜海平面上升溢淹</div>` + ttRows([
+      ['1.5℃（+20cm）', `${d.gwl15.pct.toFixed(2)}%｜${d.gwl15.depth}`], ['2℃（+34.5cm）', `${d.gwl20.pct.toFixed(2)}%｜${d.gwl20.depth}`],
+      ['換算面積*', `${km2(d, 'gwl15')} → ${km2(d, 'gwl20')} km²`]]) +
+      `<div class="tt-note">*依縣市總面積 ${d.area_km2} km² 換算，非原文欄位。${d.flag ? `<br/>⚠ ${d.flag}` : ''}</div>`;
+    function hover(name) {
+      d3.selectAll('.row-hl').attr('fill', d => d.name === name ? '#F1F5F9' : 'transparent');
+      d3.selectAll('.map-dot').attr('stroke', d => d.name === name ? C.ink : '#FFFFFF').attr('stroke-width', d => d.name === name ? 2.4 : 1.2);
+    }
+    const link = sel => tip(sel, countyTip).on('mouseenter.hl', (e, d) => hover(d.name)).on('mouseleave.hl', () => hover(null));
+
+    function drawMap() {
+      const { width, height } = mapEl.getBoundingClientRect();
+      if (width < 20) return;
+      mapEl.innerHTML = '';
+      const svg = d3.select(mapEl).append('svg').attr('viewBox', `0 0 ${width} ${height}`);
+      const island = { type: 'FeatureCollection', features: TAIWAN_GEOJSON.features.slice(0, 1) };
+      const proj = d3.geoMercator().fitExtent([[26, 44], [width - 22, height - 34]], island);
+      txt(svg, 10, 18, '2℃ 淹沒面積占比', { size: 11, weight: 700, fill: C.ocean });
+      txt(svg, 10, 32, '圓越大＝占比越高', { size: 9.8, fill: C.slate });
+      svg.append('path').datum(island).attr('d', d3.geoPath(proj)).attr('fill', '#E2E8F0').attr('stroke', '#94A3B8');
+      const r = d3.scaleSqrt().domain([0, 4.3]).range([0, 15]);
+      const g = svg.selectAll('g.pt').data([...DATA.counties].sort((a, b) => b.gwl20.pct - a.gwl20.pct)).join('g').attr('class', 'pt')
+        .attr('transform', d => `translate(${proj([d.lon, d.lat])})`);
+      g.append('circle').attr('class', 'map-dot').attr('r', d => r(d.gwl20.pct)).attr('fill', G20).attr('fill-opacity', d => d.flag ? 0.3 : 0.78)
+        .attr('stroke', '#FFFFFF').attr('stroke-width', 1.2);
+      g.filter(d => d.gwl20.pct >= 2.8).append('text').attr('x', -17).attr('y', 4).attr('text-anchor', 'end').attr('font-size', 10.5)
+        .attr('font-weight', 700).attr('fill', C.ink).style('paint-order', 'stroke').style('stroke', '#F8FBFE').style('stroke-width', '3px').text(d => d.name.slice(0, 2));
+      link(g);
+      txt(svg, 10, height - 10, '圓點為示意位置，非實際淹沒範圍', { size: 9.5, fill: C.slate });
+    }
+
+    function drawFlood(svg, w, h, dur) {
+      const m = { top: 34, right: 116, bottom: 42, left: 74 }, iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+      const key = { pct: d => -d.gwl20.pct, inc: d => -(d.gwl20.pct - d.gwl15.pct), geo: d => DATA.counties.indexOf(d) }[state.sort];
+      const data = [...DATA.counties].sort((a, b) => key(a) - key(b));
+      const x = d3.scaleLinear().domain([0, 5]).range([0, iw]), y = d3.scaleBand().domain(data.map(d => d.name)).range([0, ih]);
+      const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`), bw = y.bandwidth();
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(5).tickSize(ih).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(5).tickFormat(d => d + '%'));
+      txt(g, iw / 2, ih + 36, '最大淹沒面積占縣市總面積 (%)', { anchor: 'middle', fill: C.slate });
+      txt(g, iw + 60, -20, '最大深度 (m)', { anchor: 'middle', weight: 700, fill: C.muted });
+      txt(g, iw + 34, -6, '1.5℃', { anchor: 'middle', size: 10 }); txt(g, iw + 86, -6, '2℃', { anchor: 'middle', size: 10 });
+      const row = g.selectAll('g.row').data(data).join('g').attr('transform', d => `translate(0,${y(d.name)})`);
+      row.append('rect').attr('class', 'row-hl').attr('x', -m.left + 2).attr('width', w - 4).attr('height', bw).attr('rx', 5).attr('fill', 'transparent');
+      row.append('text').attr('x', -8).attr('y', bw / 2 + 4).attr('text-anchor', 'end').attr('font-size', 11.5).attr('font-weight', 600)
+        .attr('fill', C.ink).text(d => d.name + (d.flag ? ' ⚠' : ''));
+      row.append('line').attr('y1', bw / 2).attr('y2', bw / 2).attr('x1', d => x(d.gwl15.pct)).attr('x2', d => x(d.gwl15.pct))
+        .attr('stroke', '#CBD5E1').attr('stroke-width', 4).attr('stroke-dasharray', d => d.flag ? '3,2' : null)
+        .transition().duration(dur).attr('x2', d => x(d.gwl20.pct));
+      row.append('circle').attr('cy', bw / 2).attr('cx', d => x(d.gwl15.pct)).attr('r', 5).attr('fill', d => d.flag ? '#FFF' : G15).attr('stroke', d => d.flag ? G15 : '#FFF').attr('stroke-width', 1.5);
+      row.append('circle').attr('cy', bw / 2).attr('cx', d => x(d.gwl15.pct)).attr('r', 5.5).attr('fill', d => d.flag ? '#FFF' : G20).attr('stroke', d => d.flag ? G20 : '#FFF').attr('stroke-width', 1.5)
+        .transition().duration(dur).attr('cx', d => x(d.gwl20.pct));
+      row.append('text').attr('x', d => x(Math.max(d.gwl20.pct, d.gwl15.pct)) + 10).attr('y', bw / 2 + 4).attr('font-size', 10.5).attr('font-weight', 700)
+        .attr('fill', G20).text(d => d.flag ? '1.5℃ 反而較高（原文如此）' : d.gwl20.pct.toFixed(2) + '%');
+      [['gwl15', 34], ['gwl20', 86]].forEach(([k, dx]) => {
+        row.append('rect').attr('x', iw + dx - 24).attr('y', 3).attr('width', 48).attr('height', bw - 6).attr('rx', 3).attr('fill', d => DEPTH_COL[DEPTHS.indexOf(d[k].depth)]);
+        row.append('text').attr('x', iw + dx).attr('y', bw / 2 + 3.5).attr('text-anchor', 'middle').attr('font-size', 9.8).attr('font-weight', 600)
+          .attr('fill', d => DEPTHS.indexOf(d[k].depth) > 1 ? '#FFF' : C.ink).text(d => DSHORT[d[k].depth]);
+      });
+      link(row);
+    }
+
+    function drawStorm(svg, w, h, dur) {
+      const left = 58, gap = 30, pw = (w - left - gap - 16) / 2, top = 44, ih = h - top - 40;
+      const y = d3.scaleBand().domain(DATA.levels).range([0, ih]).padding(0.32), x = d3.scaleLinear().domain([-11, 17]).range([0, pw]);
+      DATA.levels.forEach(l => txt(svg, left - 10, top + y(l) + y.bandwidth() / 2 + 4, l, { anchor: 'end', size: 12, weight: 700, fill: C.ink }));
+      DATA.storm.forEach((s, i) => {
+        const g = svg.append('g').attr('transform', `translate(${left + i * (pw + gap)},${top})`);
+        txt(g, 0, -24, s.name, { size: 12, weight: 700, fill: C.ocean }); txt(g, 0, -9, s.note, { size: 10, fill: C.slate });
+        g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(5).tickSize(ih).tickFormat(''));
+        g.append('g').attr('class', 'axis').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(5).tickFormat(d => (d ? signed(d) : 0) + '%'));
+        txt(g, pw / 2, ih + 32, '海岸線長度改變率 (%)', { anchor: 'middle', fill: C.slate });
+        const b = g.selectAll('g.b').data(s.change.map((v, j) => ({ v, level: DATA.levels[j], range: s.ranges[j], s }))).join('g').attr('transform', d => `translate(0,${y(d.level)})`);
+        b.append('rect').attr('width', pw).attr('height', y.bandwidth()).attr('fill', 'transparent');
+        b.append('rect').attr('x', x(0)).attr('width', 0).attr('height', y.bandwidth()).attr('rx', 2).attr('fill', d => d.v > 0 ? C.warm : '#8AA4BF')
+          .transition().duration(dur).attr('x', d => x(Math.min(0, d.v))).attr('width', d => Math.abs(x(d.v) - x(0)));
+        b.append('text').attr('x', d => d.v > 0 ? x(d.v) + 5 : x(d.v) - 5).attr('y', y.bandwidth() / 2 + 4).attr('text-anchor', d => d.v > 0 ? 'start' : 'end')
+          .attr('font-size', 12).attr('font-weight', 700).attr('fill', d => d.v > 0 ? C.warm : C.muted).text(d => d.v ? signed(d.v, 1) + '%' : '0%');
+        b.append('text').attr('x', d => d.v > 0 ? x(0) - 6 : x(0) + 6).attr('y', y.bandwidth() / 2 + 4).attr('text-anchor', d => d.v > 0 ? 'end' : 'start')
+          .attr('font-size', 10.5).attr('fill', C.slate).text(d => d.range);
+        g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y2', ih).attr('stroke', C.ink);
+        tip(b, d => `<div class="tt-title">${d.s.name}｜${d.level}（${d.range}）</div>` + ttRows([['海岸線長度改變率', d.v ? signed(d.v, 1) + '%' : '0%']]) +
+          `<div class="tt-note">RCP8.5 相對基期；固定歷史颱風路徑、風速提高 8%。</div>`);
+      });
+    }
+
+    const VIEWS = {
+      flood: { draw: drawFlood, map: true, badge: '未來推估｜GWL 1.5℃ vs. 2℃',
+        subtitle: () => '海平面上升 20cm（1.5℃）與 34.5cm（2℃）加上天文大潮的永久淹沒範圍｜不含颱風暴潮',
+        caveat: '⚠ 臺東縣原表 1.5℃ 高於 2℃，與其他縣市相反，疑為誤植，保留原值。', source: '來源：國家氣候變遷科學報告 2024 第四章表 4.3.2.1（p.333）',
+        legend: () => [[`background:${G15}`, '1.5℃'], [`background:${G20}`, '2℃'], [null, '最大深度：'], ...DEPTHS.map((d, i) => [`border-radius:2px;background:${DEPTH_COL[i]}`, DSHORT[d] + ' m'])] },
+      storm: { draw: drawStorm, map: false, badge: '未來推估｜RCP8.5 vs. 基期',
+        subtitle: () => '颱風風速提高 8% 後，各衝擊級距的海岸線長度變化｜最嚴重的級距明顯增加',
+        caveat: '註：原文稱「改變率」，未說明分母；兩軸範圍相同，可直接比較。', source: '來源：國家氣候變遷科學報告 2024 第四章 4.3.3.3 節（p.336）',
+        legend: () => [[`border-radius:2px;background:${C.warm}`, '海岸線增加'], ['border-radius:2px;background:#8AA4BF', '海岸線減少'], [null, '基期：1978–2018 年 125 場颱風追報模擬']] }
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(el => el.addEventListener('click', () => { state.view = el.dataset.view; render(true); }));
+    document.querySelectorAll('.seg-btn').forEach(el => el.addEventListener('click', () => { state[el.dataset.key] = el.dataset.val; render(true); }));
+    let lastW = 0;
+    new ResizeObserver(() => { const w = shellEl.clientWidth; if (w !== lastW) { const first = !lastW; lastW = w; render(first); } }).observe(shellEl);
+  </script>
+</body>
+</html>

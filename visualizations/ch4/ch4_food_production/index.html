@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>糧食安全：作物減產推估與養殖漁業歷史災損</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+      --proj: #7C3AED;
+      --proj-soft: #F3EEFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 560px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ocean); line-height: 1.25; }
+    .title-group .subtitle { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+
+    .badge-pill {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--proj);
+      background: var(--proj-soft); border: 1px solid #DDD0FB;
+      padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; margin-bottom: 8px; flex-shrink: 0; flex-wrap: nowrap;
+    }
+
+    .tabs { display: flex; gap: 4px; }
+    .tab-btn {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+
+    .seg-group { display: inline-flex; background: #E2E8F0; padding: 2px; border-radius: 7px; gap: 2px; }
+    .seg-btn {
+      appearance: none; border: none; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 5px;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .seg-btn.active { background: #FFFFFF; color: var(--ocean); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+
+    .body-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .map-panel { width: 27%; min-width: 170px; position: relative; background: #F8FBFE; border: 1px solid var(--border); border-radius: 9px; }
+    .viz-panel { flex: 1; min-width: 0; position: relative; }
+    .map-panel svg, .viz-panel svg { width: 100%; height: 100%; display: block; }
+
+    .legend-footer {
+      flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--slate);
+    }
+    .legend-items { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .source-note { font-size: 9.8px; color: var(--slate); line-height: 1.35; display: flex; justify-content: space-between; gap: 8px; }
+    .caveat { color: #9A3412; font-weight: 600; }
+
+    .tooltip {
+      position: absolute; pointer-events: none; opacity: 0; background: rgba(15, 23, 42, 0.95); color: #F8FAFC;
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45; max-width: 300px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25); transition: opacity 0.1s ease; z-index: 25;
+    }
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid { display: grid; grid-template-columns: auto auto auto; gap: 1px 10px; font-variant-numeric: tabular-nums; }
+    .tooltip .tt-h { color: #94A3B8; font-size: 10px; }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-note { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1; font-size: 10px; }
+
+    .axis text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .seg-btn { font-size: 10px; padding: 3px 6px; }
+      .title-group h1 { font-size: 14.5px; }
+      .map-panel { display: none; }
+    }
+    .badge-pill.obs { color: #0F766E; background: #E6F7F4; border-color: #B5E4DC; }
+    .seg-group[hidden], .map-panel[hidden] { display: none; }
+    .segs { display: flex; gap: 6px; }
+    .tab-btn:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--proj); outline-offset: 1px; }
+    .tooltip .tt-grid.two { grid-template-columns: auto auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>糧食安全：作物減產推估與養殖漁業歷史災損</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill" id="badge"></span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="檢視模式">
+        <button class="tab-btn active" data-view="crop" role="tab" aria-selected="true">作物產量改變率</button>
+        <button class="tab-btn" data-view="loss" role="tab" aria-selected="false">養殖漁業災損</button>
+      </div>
+      <div class="segs">
+        <div class="seg-group" role="group" aria-label="刻度" data-show="loss">
+          <button class="seg-btn" data-key="scale" data-val="linear">線性刻度</button>
+          <button class="seg-btn" data-key="scale" data-val="log">對數刻度</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="body-split">
+      <div class="viz-panel" id="vizPanel"></div>
+    </div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="caveat" id="caveatText"></span>
+        <span id="sourceText"></span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    // Embedded copy of data.json (Streamlit renders this file through srcdoc, so fetch() is unavailable).
+    const DATA = {
+  "crops": [
+    {
+      "name": "水稻",
+      "mid": -13.0,
+      "end": -18.0,
+      "note": "生質量累積不足，穀粒充實不飽滿。"
+    },
+    {
+      "name": "玉米",
+      "mid": -10.0,
+      "end": -17.0,
+      "note": "RCP8.5 情境，相對基期。"
+    }
+  ],
+  "losses": [
+    {
+      "year": 2007,
+      "event": "聖帕颱風",
+      "type": "storm",
+      "area_ha": 1628,
+      "loss_thousand": 190070
+    },
+    {
+      "year": 2009,
+      "event": "莫拉克颱風",
+      "type": "storm",
+      "area_ha": 7129,
+      "loss_thousand": 3688615
+    },
+    {
+      "year": 2010,
+      "event": "凡那比颱風",
+      "type": "storm",
+      "area_ha": 850,
+      "loss_thousand": 718923
+    },
+    {
+      "year": 2011,
+      "event": "1–3 月低溫",
+      "type": "cold",
+      "area_ha": 794,
+      "loss_thousand": 232058
+    },
+    {
+      "year": 2015,
+      "event": "蘇迪勒颱風",
+      "type": "storm",
+      "area_ha": 269,
+      "loss_thousand": 114890
+    },
+    {
+      "year": 2016,
+      "event": "1 月寒害",
+      "type": "cold",
+      "area_ha": 11757,
+      "loss_thousand": 6631498
+    },
+    {
+      "year": 2017,
+      "event": "尼莎及海棠颱風",
+      "type": "storm",
+      "area_ha": 64,
+      "loss_thousand": 181411
+    },
+    {
+      "year": 2018,
+      "event": "0823 熱帶低壓",
+      "type": "storm",
+      "area_ha": 1056,
+      "loss_thousand": 470224
+    },
+    {
+      "year": 2021,
+      "event": "0812 西南氣流豪雨",
+      "type": "storm",
+      "area_ha": 2505,
+      "loss_thousand": 516948
+    }
+  ]
+};
+
+    const C = { ocean: '#0F4C81', warm: '#C0392B', teal: '#16A085', slate: '#64748B', ink: '#0F172A', muted: '#475569', proj: '#7C3AED' };
+    const $ = id => document.getElementById(id);
+    const shellEl = $('appShell'), vizEl = $('vizPanel'), mapEl = $('mapPanel'), tooltipEl = $('tooltip');
+    const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const signed = (v, digits = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
+
+    function moveTooltip(event) {
+      const s = shellEl.getBoundingClientRect(), t = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - s.left + 12, top = event.clientY - s.top - 10;
+      if (left + t.width > s.width - 8) left = event.clientX - s.left - t.width - 12;
+      if (top + t.height > s.height - 8) top = s.height - t.height - 8;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+    function showTooltip(event, html) { tooltipEl.innerHTML = html; tooltipEl.style.opacity = '1'; moveTooltip(event); }
+    function hideTooltip() { tooltipEl.style.opacity = '0'; }
+    const tip = (sel, html) => sel.style('cursor', 'pointer')
+      .on('mouseenter.tip', (e, d) => showTooltip(e, html(d))).on('mousemove.tip', moveTooltip).on('mouseleave.tip', hideTooltip);
+    const ttRows = rows => `<div class="tt-grid two">${rows.map(r => `<span class="tt-k">${r[0]}</span><span class="tt-v">${r[1]}</span>`).join('')}</div>`;
+
+    function txt(parent, x, y, text, o = {}) {
+      const t = parent.append('text').attr('x', x).attr('y', y).attr('font-size', o.size || 10.5).attr('fill', o.fill || C.muted)
+        .attr('font-weight', o.weight || 400).attr('text-anchor', o.anchor || 'start').text(text);
+      if (o.halo) t.style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px');
+      return t;
+    }
+
+    function updateChrome() {
+      const v = VIEWS[state.view];
+      $('subtitleText').textContent = v.subtitle();
+      $('caveatText').textContent = v.caveat;
+      $('sourceText').textContent = v.source;
+      $('legendItems').innerHTML = v.legend().map(l =>
+        `<span class="legend-item">${l[0] ? `<span class="swatch" style="${l[0]}"></span>` : ''}${l[1]}</span>`).join('');
+      const b = $('badge'); b.textContent = v.badge; b.classList.toggle('obs', !!v.observed);
+      if (mapEl) mapEl.hidden = !v.map;
+      document.querySelectorAll('.tab-btn').forEach(el => {
+        const on = el.dataset.view === state.view; el.classList.toggle('active', on); el.setAttribute('aria-selected', on);
+      });
+      document.querySelectorAll('.seg-group').forEach(g => { g.hidden = !g.dataset.show.split(' ').includes(state.view); });
+      document.querySelectorAll('.seg-btn').forEach(el => {
+        const on = state[el.dataset.key] === el.dataset.val; el.classList.toggle('active', on); el.setAttribute('aria-pressed', on);
+      });
+    }
+
+    function render(animate) {
+      hideTooltip();
+      updateChrome();
+      const r = vizEl.getBoundingClientRect();
+      if (r.width < 20) return;
+      vizEl.innerHTML = '';
+      const svg = d3.select(vizEl).append('svg').attr('viewBox', `0 0 ${r.width} ${r.height}`).attr('role', 'img').attr('aria-label', document.title);
+      VIEWS[state.view].draw(svg, r.width, r.height, animate && !REDUCED ? 700 : 0);
+      if (mapEl && !mapEl.hidden) drawMap();
+    }
+
+    const T_COL = { cold: '#2F7FC1', storm: '#0E8A72' }, P_COL = { mid: '#E39A4B', end: '#A93226' };
+    const state = { view: 'crop', scale: 'linear' };
+
+    function drawCrop(svg, w, h, dur) {
+      const m = { top: 44, right: 16, bottom: 34, left: 56 }, iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+      const x0 = d3.scaleBand().domain(DATA.crops.map(d => d.name)).range([0, iw]).padding(0.3), x1 = d3.scaleBand().domain(['mid', 'end']).range([0, x0.bandwidth()]).padding(0.14), y = d3.scaleLinear().domain([0, -22]).range([0, ih]);
+      const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+      g.append('g').attr('class', 'grid').call(d3.axisLeft(y).tickValues([-5, -10, -15, -20]).tickSize(-iw).tickFormat(''));
+      g.append('g').attr('class', 'axis').call(d3.axisLeft(y).tickValues([0, -5, -10, -15, -20]).tickFormat(d => (d ? signed(d) : 0) + '%'));
+      DATA.crops.forEach(d => txt(g, x0(d.name) + x0.bandwidth() / 2, -16, d.name, { anchor: 'middle', size: 15, weight: 700, fill: C.ink }));
+      const b = g.selectAll('g.b').data(DATA.crops.flatMap(d => ['mid', 'end'].map(k => ({ d, k, v: d[k] })))).join('g').attr('transform', o => `translate(${x0(o.d.name) + x1(o.k)},0)`);
+      b.append('rect').attr('width', x1.bandwidth()).attr('height', 0).attr('fill', o => P_COL[o.k]).transition().duration(dur).attr('height', o => y(o.v));
+      b.append('text').attr('x', x1.bandwidth() / 2).attr('y', o => y(o.v) + 20).attr('text-anchor', 'middle').attr('font-size', 16).attr('font-weight', 700).attr('fill', o => o.k === 'mid' ? '#9A5A12' : P_COL.end).text(o => signed(o.v) + '%');
+      b.append('text').attr('x', x1.bandwidth() / 2).attr('y', 20).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('font-weight', 600).attr('fill', o => o.k === 'mid' ? C.ink : '#FFF').text(o => o.k === 'mid' ? '世紀中' : '世紀末');
+      g.append('line').attr('x2', iw).attr('stroke', C.ink);
+      tip(b, o => `<div class="tt-title">${o.d.name}｜${o.k === 'mid' ? '世紀中' : '世紀末'}</div>` + ttRows([['平均產量改變率', signed(o.v) + '%'], ['影響最明顯', '北部及東部']]) + `<div class="tt-note">${o.d.note}</div>`);
+    }
+
+    function drawLoss(svg, w, h, dur) {
+      const m = { top: 14, right: 84, bottom: 36, left: 176 }, iw = w - m.left - m.right, ih = h - m.top - m.bottom, log = state.scale === 'log';
+      const x = log ? d3.scaleLog().domain([0.8, 100]).range([0, iw]) : d3.scaleLinear().domain([0, 70]).range([0, iw]), x0 = log ? x(0.8) : 0;
+      const y = d3.scaleBand().domain(DATA.losses.map(d => d.event)).range([0, ih]), bh = y.bandwidth(), g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+      const ax = () => log ? d3.axisBottom(x).tickValues([1, 2, 5, 10, 20, 50, 100]) : d3.axisBottom(x).ticks(7);
+      g.append('g').attr('class', 'grid').call(ax().tickSize(ih).tickFormat('')); g.append('g').attr('class', 'axis').attr('transform', `translate(0,${ih})`).call(ax().tickFormat(d => d));
+      txt(g, iw / 2, ih + 32, `養殖物損失（新臺幣億元${log ? '，對數刻度' : ''}）`, { anchor: 'middle', fill: C.slate });
+      const r = g.selectAll('g.r').data(DATA.losses).join('g').attr('transform', d => `translate(0,${y(d.event)})`), yi = d => d.loss_thousand / 1e5;
+      r.append('rect').attr('x', -m.left).attr('width', w).attr('height', bh).attr('fill', 'transparent');
+      r.append('text').attr('x', -m.left + 6).attr('y', bh / 2 + 4).attr('font-size', 11.5).attr('font-weight', 700).attr('fill', C.slate).text(d => d.year);
+      r.append('text').attr('x', -12).attr('y', bh / 2 + 4).attr('text-anchor', 'end').attr('font-size', 12).attr('font-weight', 600).attr('fill', C.ink).text(d => d.event);
+      if (!log) r.append('line').attr('x1', x0).attr('x2', x0).attr('y1', bh / 2).attr('y2', bh / 2).attr('stroke', d => T_COL[d.type]).attr('stroke-width', 3).transition().duration(dur).attr('x2', d => x(yi(d)));
+      r.append('circle').attr('cx', x0).attr('cy', bh / 2).attr('r', 7).attr('fill', d => T_COL[d.type]).attr('stroke', '#FFF').attr('stroke-width', 1.5).transition().duration(dur).attr('cx', d => x(yi(d)));
+      r.append('text').attr('x', d => x(yi(d)) + 12).attr('y', bh / 2 + 4).attr('font-size', 12).attr('font-weight', 700).attr('fill', d => T_COL[d.type]).text(d => yi(d).toFixed(1) + ' 億');
+      tip(r, d => `<div class="tt-title">${d.year}｜${d.event}</div>` + ttRows([['類型', d.type === 'cold' ? '低溫寒害' : '颱風豪雨'], ['受災面積', d.area_ha.toLocaleString() + ' 公頃'], ['養殖物損失', d.loss_thousand.toLocaleString() + ' 千元']]) + '<div class="tt-note">不含魚塭塭堤等設施損失。</div>');
+    }
+
+    const VIEWS = {
+      crop: { draw: drawCrop, badge: '未來推估｜RCP8.5', subtitle: () => '升溫縮短營養生長期，水稻與玉米產量持續下降｜北部及東部最明顯',
+        caveat: '註：數值為平均改變率，報告未提供模式範圍，實際仍有不確定性。', source: '來源：國家氣候變遷科學報告 2024 第四章圖 4.4.1.3（p.354–355）',
+        legend: () => [[`border-radius:2px;background:${P_COL.mid}`, '世紀中'], [`border-radius:2px;background:${P_COL.end}`, '世紀末'], [null, 'DSSAT 作物生長模式，相對基期']] },
+      loss: { draw: drawLoss, badge: '歷史統計｜2007–2021', observed: true, subtitle: () => '養殖漁業損失達 1 億元以上的 9 個事件｜2016 年寒害損失 66.3 億元，超過其餘 8 件總和',
+        caveat: '註：為歷史災損，未依物價調整，也不代表每件都由氣候變遷造成。', source: '來源：國家氣候變遷科學報告 2024 第四章表 4.4.3.1（p.375–377）',
+        legend: () => [[`background:${T_COL.cold}`, '低溫寒害'], [`background:${T_COL.storm}`, '颱風與豪雨'], [null, '依年份排序']] }
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(el => el.addEventListener('click', () => { state.view = el.dataset.view; render(true); }));
+    document.querySelectorAll('.seg-btn').forEach(el => el.addEventListener('click', () => { state[el.dataset.key] = el.dataset.val; render(true); }));
+    let lastW = 0;
+    new ResizeObserver(() => { const w = shellEl.clientWidth; if (w !== lastW) { const first = !lastW; lastW = w; render(first); } }).observe(shellEl);
+  </script>
+</body>
+</html>

@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>水資源：豐枯水期的雨量、流量與連續不降雨日變化</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --ocean: #0F4C81;
+      --ocean-soft: #EBF3FA;
+      --warm: #C0392B;
+      --teal: #16A085;
+      --slate: #64748B;
+      --ink: #0F172A;
+      --muted: #475569;
+      --bg: #FFFFFF;
+      --card: #F8FAFC;
+      --border: #E2E8F0;
+      --proj: #7C3AED;
+      --proj-soft: #F3EEFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 610px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 12px; }
+
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ocean); line-height: 1.25; }
+    .title-group .subtitle { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+
+    .badge-pill {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--proj);
+      background: var(--proj-soft); border: 1px solid #DDD0FB;
+      padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .controls-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; margin-bottom: 8px; flex-shrink: 0; flex-wrap: nowrap;
+    }
+
+    .tabs { display: flex; gap: 4px; }
+    .tab-btn {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--ocean); background: #EEF4FA; }
+    .tab-btn.active { background: var(--ocean); color: #FFFFFF; }
+
+    .seg-group { display: inline-flex; background: #E2E8F0; padding: 2px; border-radius: 7px; gap: 2px; }
+    .seg-btn {
+      appearance: none; border: none; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 5px;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .seg-btn.active { background: #FFFFFF; color: var(--ocean); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+
+    .body-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .map-panel { width: 27%; min-width: 170px; position: relative; background: #F8FBFE; border: 1px solid var(--border); border-radius: 9px; }
+    .viz-panel { flex: 1; min-width: 0; position: relative; }
+    .map-panel svg, .viz-panel svg { width: 100%; height: 100%; display: block; }
+
+    .legend-footer {
+      flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--slate);
+    }
+    .legend-items { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .source-note { font-size: 9.8px; color: var(--slate); line-height: 1.35; display: flex; justify-content: space-between; gap: 8px; }
+    .caveat { color: #9A3412; font-weight: 600; }
+
+    .tooltip {
+      position: absolute; pointer-events: none; opacity: 0; background: rgba(15, 23, 42, 0.95); color: #F8FAFC;
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45; max-width: 300px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25); transition: opacity 0.1s ease; z-index: 25;
+    }
+    .tooltip .tt-title { font-weight: 700; font-size: 12px; color: #FFFFFF; margin-bottom: 4px; }
+    .tooltip .tt-grid { display: grid; grid-template-columns: auto auto auto; gap: 1px 10px; font-variant-numeric: tabular-nums; }
+    .tooltip .tt-h { color: #94A3B8; font-size: 10px; }
+    .tooltip .tt-k { color: #CBD5E1; }
+    .tooltip .tt-v { color: #FFFFFF; font-weight: 600; text-align: right; }
+    .tooltip .tt-note { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1; font-size: 10px; }
+
+    .axis text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+    .axis path, .axis line { stroke: #CBD5E1; }
+    .grid line { stroke: #E2E8F0; stroke-dasharray: 2, 3; }
+    .grid path { stroke: none; }
+
+    @media (max-width: 760px) {
+      .tab-btn { font-size: 10.5px; padding: 4px 7px; }
+      .seg-btn { font-size: 10px; padding: 3px 6px; }
+      .title-group h1 { font-size: 14.5px; }
+      .map-panel { display: none; }
+    }
+    .badge-pill.obs { color: #0F766E; background: #E6F7F4; border-color: #B5E4DC; }
+    .seg-group[hidden], .map-panel[hidden] { display: none; }
+    .segs { display: flex; gap: 6px; }
+    .tab-btn:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--proj); outline-offset: 1px; }
+    .tooltip .tt-grid.two { grid-template-columns: auto auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="header">
+      <div class="title-group">
+        <h1>水資源：豐枯水期的雨量、流量與連續不降雨日變化</h1>
+        <p class="subtitle" id="subtitleText"></p>
+      </div>
+      <span class="badge-pill" id="badge"></span>
+    </div>
+
+    <div class="controls-bar">
+      <div class="tabs" role="tablist" aria-label="檢視模式">
+        <button class="tab-btn active" data-view="change" role="tab" aria-selected="true">豐枯水期變化</button>
+        <button class="tab-btn" data-view="cdd" role="tab" aria-selected="false">連續不降雨日</button>
+        <button class="tab-btn" data-view="now" role="tab" aria-selected="false">現況豐枯比例</button>
+      </div>
+      <div class="segs">
+        <div class="seg-group" role="group" aria-label="變數" data-show="change">
+          <button class="seg-btn" data-key="metric" data-val="flow">流量</button>
+          <button class="seg-btn" data-key="metric" data-val="rain">雨量</button>
+        </div>
+        <div class="seg-group" role="group" aria-label="情境" data-show="change">
+          <button class="seg-btn" data-key="scen" data-val="RCP4.5">RCP4.5</button>
+          <button class="seg-btn" data-key="scen" data-val="RCP8.5">RCP8.5</button>
+          <button class="seg-btn" data-key="scen" data-val="GWL 2℃">GWL 2℃</button>
+          <button class="seg-btn" data-key="scen" data-val="GWL 4℃">GWL 4℃</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="body-split">
+      <div class="viz-panel" id="vizPanel"></div>
+    </div>
+
+    <div class="legend-footer">
+      <div class="legend-items" id="legendItems"></div>
+      <div class="source-note">
+        <span class="caveat" id="caveatText"></span>
+        <span id="sourceText"></span>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <script>
+    // Embedded copy of data.json (Streamlit renders this file through srcdoc, so fetch() is unavailable).
+    const DATA = {
+  "current": [
+    {
+      "region": "北",
+      "annual": 15376,
+      "wet": 9580,
+      "wet_pct": 62,
+      "dry": 5796,
+      "dry_pct": 38
+    },
+    {
+      "region": "中",
+      "annual": 15109,
+      "wet": 11750,
+      "wet_pct": 78,
+      "dry": 3359,
+      "dry_pct": 22
+    },
+    {
+      "region": "南",
+      "annual": 17630,
+      "wet": 15657,
+      "wet_pct": 89,
+      "dry": 1973,
+      "dry_pct": 11
+    },
+    {
+      "region": "東",
+      "annual": 16615,
+      "wet": 12347,
+      "wet_pct": 74,
+      "dry": 4268,
+      "dry_pct": 26
+    },
+    {
+      "region": "全臺",
+      "annual": 64730,
+      "wet": 49334,
+      "wet_pct": 76,
+      "dry": 15396,
+      "dry_pct": 24
+    }
+  ],
+  "scenarios": [
+    "RCP4.5",
+    "RCP8.5",
+    "GWL 2℃",
+    "GWL 4℃"
+  ],
+  "change": {
+    "rain": {
+      "北": {
+        "annual": [
+          [
+            13,
+            -3,
+            37
+          ],
+          [
+            12,
+            -4,
+            37
+          ],
+          [
+            1,
+            -10,
+            17
+          ],
+          [
+            6,
+            -9,
+            17
+          ]
+        ],
+        "wet": [
+          [
+            9
+          ],
+          [
+            8
+          ],
+          [
+            4
+          ],
+          null
+        ],
+        "dry": [
+          [
+            -8
+          ],
+          [
+            -11
+          ],
+          [
+            -3
+          ],
+          null
+        ]
+      },
+      "中": {
+        "annual": [
+          [
+            14,
+            -6,
+            37
+          ],
+          [
+            14,
+            -5,
+            39
+          ],
+          [
+            1,
+            -12,
+            19
+          ],
+          [
+            12,
+            -11,
+            46
+          ]
+        ],
+        "wet": [
+          [
+            7
+          ],
+          [
+            8
+          ],
+          [
+            2
+          ],
+          null
+        ],
+        "dry": [
+          [
+            -10
+          ],
+          [
+            -12
+          ],
+          [
+            -2
+          ],
+          null
+        ]
+      },
+      "南": {
+        "annual": [
+          [
+            14,
+            -5,
+            37
+          ],
+          [
+            16,
+            -3,
+            42
+          ],
+          [
+            1,
+            -13,
+            17
+          ],
+          [
+            14,
+            -9,
+            64
+          ]
+        ],
+        "wet": [
+          [
+            3
+          ],
+          [
+            5
+          ],
+          [
+            1
+          ],
+          null
+        ],
+        "dry": [
+          [
+            -9
+          ],
+          [
+            -9
+          ],
+          [
+            -2
+          ],
+          null
+        ]
+      },
+      "東": {
+        "annual": [
+          [
+            15,
+            -2,
+            39
+          ],
+          [
+            15,
+            -1,
+            41
+          ],
+          [
+            2,
+            -12,
+            17
+          ],
+          [
+            16,
+            -12,
+            43
+          ]
+        ],
+        "wet": [
+          [
+            6
+          ],
+          [
+            7
+          ],
+          null,
+          null
+        ],
+        "dry": [
+          [
+            -6
+          ],
+          [
+            -12
+          ],
+          null,
+          null
+        ]
+      }
+    },
+    "flow": {
+      "北": {
+        "annual": [
+          [
+            12,
+            -6,
+            42
+          ],
+          [
+            10,
+            -9,
+            43
+          ],
+          [
+            -1,
+            -17,
+            22
+          ],
+          [
+            4,
+            -16,
+            19
+          ]
+        ],
+        "wet": [
+          [
+            19,
+            -8,
+            55
+          ],
+          [
+            18,
+            -7,
+            57
+          ],
+          [
+            3,
+            -20,
+            29
+          ],
+          [
+            15,
+            -14,
+            41
+          ]
+        ],
+        "dry": [
+          [
+            -1,
+            -16,
+            24
+          ],
+          [
+            -4,
+            -22,
+            17
+          ],
+          [
+            -3,
+            -24,
+            16
+          ],
+          [
+            -13,
+            -34,
+            4
+          ]
+        ]
+      },
+      "中": {
+        "annual": [
+          [
+            18,
+            -11,
+            49
+          ],
+          [
+            18,
+            -7,
+            55
+          ],
+          [
+            -1,
+            -19,
+            27
+          ],
+          [
+            14,
+            -18,
+            70
+          ]
+        ],
+        "wet": [
+          [
+            23,
+            -11,
+            56
+          ],
+          [
+            24,
+            -8,
+            66
+          ],
+          [
+            -1,
+            -19,
+            26
+          ],
+          [
+            16,
+            -17,
+            82
+          ]
+        ],
+        "dry": [
+          [
+            3,
+            -25,
+            32
+          ],
+          [
+            1,
+            -34,
+            34
+          ],
+          [
+            -1,
+            -24,
+            29
+          ],
+          [
+            -8,
+            -26,
+            43
+          ]
+        ]
+      },
+      "南": {
+        "annual": [
+          [
+            17,
+            -7,
+            46
+          ],
+          [
+            19,
+            -4,
+            51
+          ],
+          [
+            -1,
+            -20,
+            23
+          ],
+          [
+            17,
+            -16,
+            97
+          ]
+        ],
+        "wet": [
+          [
+            18,
+            -8,
+            47
+          ],
+          [
+            21,
+            -3,
+            56
+          ],
+          [
+            -2,
+            -20,
+            25
+          ],
+          [
+            18,
+            -16,
+            101
+          ]
+        ],
+        "dry": [
+          [
+            11,
+            -32,
+            77
+          ],
+          [
+            11,
+            -35,
+            65
+          ],
+          [
+            3,
+            -30,
+            79
+          ],
+          [
+            -4,
+            -29,
+            97
+          ]
+        ]
+      },
+      "東": {
+        "annual": [
+          [
+            21,
+            -5,
+            55
+          ],
+          [
+            22,
+            -3,
+            57
+          ],
+          [
+            2,
+            -19,
+            26
+          ],
+          [
+            27,
+            -18,
+            83
+          ]
+        ],
+        "wet": [
+          [
+            24,
+            -5,
+            56
+          ],
+          [
+            26,
+            -4,
+            68
+          ],
+          [
+            4,
+            -20,
+            35
+          ],
+          [
+            31,
+            -14,
+            104
+          ]
+        ],
+        "dry": [
+          [
+            10,
+            -23,
+            65
+          ],
+          [
+            12,
+            -17,
+            50
+          ],
+          [
+            -8,
+            -29,
+            31
+          ],
+          [
+            -7,
+            -34,
+            26
+          ]
+        ]
+      }
+    }
+  },
+  "cdd": [
+    {
+      "region": "北",
+      "base_days": 25,
+      "SSP2-4.5": 15.0,
+      "SSP5-8.5": 19.5,
+      "GWL 2℃": 16.9
+    },
+    {
+      "region": "中",
+      "base_days": 33,
+      "SSP2-4.5": 8.5,
+      "SSP5-8.5": 13.7,
+      "GWL 2℃": 11.1
+    },
+    {
+      "region": "南",
+      "base_days": 39,
+      "SSP2-4.5": 12.8,
+      "SSP5-8.5": 15.9,
+      "GWL 2℃": 13.7
+    }
+  ]
+};
+
+    const C = { ocean: '#0F4C81', warm: '#C0392B', teal: '#16A085', slate: '#64748B', ink: '#0F172A', muted: '#475569', proj: '#7C3AED' };
+    const $ = id => document.getElementById(id);
+    const shellEl = $('appShell'), vizEl = $('vizPanel'), mapEl = $('mapPanel'), tooltipEl = $('tooltip');
+    const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const signed = (v, digits = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
+
+    function moveTooltip(event) {
+      const s = shellEl.getBoundingClientRect(), t = tooltipEl.getBoundingClientRect();
+      let left = event.clientX - s.left + 12, top = event.clientY - s.top - 10;
+      if (left + t.width > s.width - 8) left = event.clientX - s.left - t.width - 12;
+      if (top + t.height > s.height - 8) top = s.height - t.height - 8;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+    function showTooltip(event, html) { tooltipEl.innerHTML = html; tooltipEl.style.opacity = '1'; moveTooltip(event); }
+    function hideTooltip() { tooltipEl.style.opacity = '0'; }
+    const tip = (sel, html) => sel.style('cursor', 'pointer')
+      .on('mouseenter.tip', (e, d) => showTooltip(e, html(d))).on('mousemove.tip', moveTooltip).on('mouseleave.tip', hideTooltip);
+    const ttRows = rows => `<div class="tt-grid two">${rows.map(r => `<span class="tt-k">${r[0]}</span><span class="tt-v">${r[1]}</span>`).join('')}</div>`;
+
+    function txt(parent, x, y, text, o = {}) {
+      const t = parent.append('text').attr('x', x).attr('y', y).attr('font-size', o.size || 10.5).attr('fill', o.fill || C.muted)
+        .attr('font-weight', o.weight || 400).attr('text-anchor', o.anchor || 'start').text(text);
+      if (o.halo) t.style('paint-order', 'stroke').style('stroke', '#FFFFFF').style('stroke-width', '3px');
+      return t;
+    }
+
+    function updateChrome() {
+      const v = VIEWS[state.view];
+      $('subtitleText').textContent = v.subtitle();
+      $('caveatText').textContent = v.caveat;
+      $('sourceText').textContent = v.source;
+      $('legendItems').innerHTML = v.legend().map(l =>
+        `<span class="legend-item">${l[0] ? `<span class="swatch" style="${l[0]}"></span>` : ''}${l[1]}</span>`).join('');
+      const b = $('badge'); b.textContent = v.badge; b.classList.toggle('obs', !!v.observed);
+      if (mapEl) mapEl.hidden = !v.map;
+      document.querySelectorAll('.tab-btn').forEach(el => {
+        const on = el.dataset.view === state.view; el.classList.toggle('active', on); el.setAttribute('aria-selected', on);
+      });
+      document.querySelectorAll('.seg-group').forEach(g => { g.hidden = !g.dataset.show.split(' ').includes(state.view); });
+      document.querySelectorAll('.seg-btn').forEach(el => {
+        const on = state[el.dataset.key] === el.dataset.val; el.classList.toggle('active', on); el.setAttribute('aria-pressed', on);
+      });
+    }
+
+    function render(animate) {
+      hideTooltip();
+      updateChrome();
+      const r = vizEl.getBoundingClientRect();
+      if (r.width < 20) return;
+      vizEl.innerHTML = '';
+      const svg = d3.select(vizEl).append('svg').attr('viewBox', `0 0 ${r.width} ${r.height}`).attr('role', 'img').attr('aria-label', document.title);
+      VIEWS[state.view].draw(svg, r.width, r.height, animate && !REDUCED ? 700 : 0);
+      if (mapEl && !mapEl.hidden) drawMap();
+    }
+
+    const M_COL = { annual: '#64748B', wet: '#0F4C81', dry: '#C2701C' }, M_NAME = { annual: '全年', wet: '豐水期', dry: '枯水期' };
+    const S_COL = { 'SSP2-4.5': '#F79420', 'SSP5-8.5': '#951B1E', 'GWL 2℃': '#7C3AED' };
+    const state = { view: 'change', metric: 'flow', scen: 'GWL 4℃' };
+
+    function drawNow(svg, w, h, dur) {
+      const m = { top: 34, right: 110, bottom: 34, left: 56 }, iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+      const x = d3.scaleLinear().domain([0, 100]).range([0, iw]), y = d3.scaleBand().domain(DATA.current.map(d => d.region)).range([0, ih]).padding(0.34);
+      const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`), bh = y.bandwidth();
+      txt(g, iw + 12, -12, '全年流量', { weight: 700 }); txt(g, 0, -12, '豐水期（5–10 月）', { weight: 700, fill: M_COL.wet }); txt(g, iw, -12, '枯水期（11–4 月）', { weight: 700, fill: M_COL.dry, anchor: 'end' });
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(5).tickFormat(d => d + '%'));
+      const r = g.selectAll('g.r').data(DATA.current).join('g').attr('transform', d => `translate(0,${y(d.region)})`);
+      r.append('text').attr('x', -10).attr('y', bh / 2 + 5).attr('text-anchor', 'end').attr('font-size', 13).attr('font-weight', 700).attr('fill', C.ink).text(d => d.region);
+      r.append('rect').attr('height', bh).attr('fill', M_COL.wet).attr('width', 0).transition().duration(dur).attr('width', d => x(d.wet_pct) - 1);
+      r.append('rect').attr('height', bh).attr('fill', M_COL.dry).attr('x', iw).attr('width', 0).transition().duration(dur).attr('x', d => x(d.wet_pct) + 1).attr('width', d => x(d.dry_pct) - 1);
+      r.append('text').attr('x', 10).attr('y', bh / 2 + 5).attr('font-size', 13).attr('font-weight', 700).attr('fill', '#FFF').text(d => d.wet_pct + '%');
+      r.append('text').attr('x', iw - 8).attr('y', bh / 2 + 5).attr('text-anchor', 'end').attr('font-size', 13).attr('font-weight', 700).attr('fill', '#FFF').text(d => d.dry_pct + '%');
+      r.append('text').attr('x', iw + 12).attr('y', bh / 2 + 5).attr('font-size', 11.5).attr('fill', C.muted).text(d => (d.annual / 100).toFixed(1) + ' 億 m³');
+      tip(r, d => `<div class="tt-title">${d.region}${d.region === '全臺' ? '' : '部'}｜1949–2022 年平均流量</div>` + ttRows([['豐水期', d.wet + ' 百萬 m³'], ['枯水期', d.dry + ' 百萬 m³'], ['全年', d.annual + ' 百萬 m³']]));
+    }
+
+    function drawChange(svg, w, h, dur) {
+      const m = { top: 16, right: 60, bottom: 36, left: 104 }, iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+      const recs = DATA.change[state.metric], idx = DATA.scenarios.indexOf(state.scen), rows = [];
+      ['北', '中', '南', '東'].forEach(r => ['annual', 'wet', 'dry'].forEach(k => rows.push({ r, k, v: recs[r][k][idx] })));
+      const x = d3.scaleLinear().domain([-40, 110]).range([0, iw]), gh = ih / 4, rh = (gh - 14) / 3;
+      const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+      ['北', '中', '南', '東'].forEach((r, i) => {
+        g.append('rect').attr('x', -m.left + 2).attr('width', w - 4).attr('y', i * gh + 2).attr('height', gh - 4).attr('rx', 6).attr('fill', i % 2 ? '#FFFFFF' : '#F8FAFC');
+        txt(g, -m.left + 14, i * gh + gh / 2 + 5, r, { size: 15, weight: 700, fill: C.ink });
+      });
+      g.append('g').attr('class', 'grid').call(d3.axisBottom(x).ticks(8).tickSize(ih).tickFormat(''));
+      g.append('g').attr('class', 'axis').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(8).tickFormat(d => (d ? signed(d) : 0) + '%'));
+      txt(g, iw / 2, ih + 32, `${state.metric === 'flow' ? '流量' : '雨量'}變化率 (%)`, { anchor: 'middle', fill: C.slate });
+      g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y2', ih).attr('stroke', C.ink);
+      const q = g.selectAll('g.q').data(rows).join('g').attr('transform', (d, i) => `translate(0,${Math.floor(i / 3) * gh + 7 + (i % 3 + 0.5) * rh})`);
+      q.append('rect').attr('x', -66).attr('width', iw + 66).attr('y', -rh / 2).attr('height', rh).attr('fill', 'transparent');
+      q.append('text').attr('x', -10).attr('y', 4).attr('text-anchor', 'end').attr('font-size', 11.5).attr('font-weight', 600).attr('fill', d => M_COL[d.k]).text(d => M_NAME[d.k]);
+      const has = q.filter(d => d.v);
+      has.filter(d => d.v.length === 3).append('line').attr('x1', d => x(d.v[0])).attr('x2', d => x(d.v[0])).attr('stroke', d => M_COL[d.k]).attr('stroke-width', 5).attr('stroke-opacity', 0.28).attr('stroke-linecap', 'round')
+        .transition().duration(dur).attr('x1', d => x(d.v[1])).attr('x2', d => x(d.v[2]));
+      has.append('circle').attr('cx', x(0)).attr('r', 6).attr('fill', d => M_COL[d.k]).attr('stroke', '#FFF').attr('stroke-width', 1.5).transition().duration(dur).attr('cx', d => x(d.v[0]));
+      has.append('text').attr('x', d => d.v.length === 3 ? x(d.v[2]) + 8 : x(d.v[0]) + (d.v[0] < 0 ? -11 : 11)).attr('y', 4).attr('text-anchor', d => d.v.length !== 3 && d.v[0] < 0 ? 'end' : 'start')
+        .attr('font-size', 11.5).attr('font-weight', 700).attr('fill', d => M_COL[d.k]).text(d => signed(d.v[0]) + '%');
+      q.filter(d => !d.v).append('text').attr('x', x(0) + 10).attr('y', 4).attr('font-size', 10.5).attr('fill', '#94A3B8').text('報告未提供');
+      tip(q, d => `<div class="tt-title">${d.r}部 ${M_NAME[d.k]}${state.metric === 'flow' ? '流量' : '雨量'}｜${state.scen}</div>` + (d.v ? ttRows([['模式中位數', signed(d.v[0]) + '%'],
+        ['模式 5%–95%', d.v.length === 3 ? `${signed(d.v[1])}% ～ ${signed(d.v[2])}%` : '報告未提供']]) : '報告未提供此數值') +
+        `<div class="tt-note">${state.scen.startsWith('RCP') ? 'AR5，世紀中 2036–2065 年' : 'AR6，相對 1995–2014 年'}</div>`);
+    }
+
+    function drawCdd(svg, w, h, dur) {
+      const m = { top: 20, right: 20, bottom: 52, left: 56 }, iw = w - m.left - m.right, ih = h - m.top - m.bottom, ks = Object.keys(S_COL);
+      const x0 = d3.scaleBand().domain(DATA.cdd.map(d => d.region)).range([0, iw]).padding(0.28), x1 = d3.scaleBand().domain(ks).range([0, x0.bandwidth()]).padding(0.12);
+      const y = d3.scaleLinear().domain([0, 24]).range([ih, 0]), g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+      g.append('g').attr('class', 'grid').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''));
+      g.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(d => (d ? '+' : '') + d + '%'));
+      DATA.cdd.forEach(d => {
+        const cx = x0(d.region) + x0.bandwidth() / 2;
+        txt(g, cx, ih + 20, d.region + '部', { anchor: 'middle', size: 13, weight: 700, fill: C.ink }); txt(g, cx, ih + 37, `基期約 ${d.base_days} 日`, { anchor: 'middle', size: 11 });
+      });
+      const b = g.selectAll('g.b').data(DATA.cdd.flatMap(d => ks.map(k => ({ d, k, v: d[k] })))).join('g').attr('transform', o => `translate(${x0(o.d.region) + x1(o.k)},0)`);
+      b.append('rect').attr('width', x1.bandwidth()).attr('y', ih).attr('height', 0).attr('rx', 2).attr('fill', o => S_COL[o.k]).transition().duration(dur).attr('y', o => y(o.v)).attr('height', o => ih - y(o.v));
+      b.append('text').attr('x', x1.bandwidth() / 2).attr('y', o => y(o.v) - 6).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('font-weight', 700).attr('fill', o => o.k === 'SSP2-4.5' ? '#A85D06' : S_COL[o.k]).text(o => '+' + o.v.toFixed(1) + '%');
+      tip(b, o => `<div class="tt-title">${o.d.region}部｜${o.k}</div>` + ttRows([['基期日數', `約 ${o.d.base_days} 日`], ['增加', `+${o.v.toFixed(1)}%`], ['換算*', `約多 ${(o.d.base_days * o.v / 100).toFixed(1)} 日`]]) + '<div class="tt-note">*依原文數值換算，非原文欄位。</div>');
+    }
+
+    const VIEWS = {
+      change: { draw: drawChange, badge: '未來推估｜模式中位數與範圍',
+        subtitle: () => `${state.scen}${state.scen.startsWith('RCP') ? ' 世紀中' : ''}：${state.metric === 'flow' ? '河川流量' : '降雨量'}的豐、枯水期變化｜橫軸固定，可切換情境比較`,
+        caveat: '註：多數色帶橫跨 0，代表模式對增減看法不一；雨量僅全年有範圍。', source: '來源：國家氣候變遷科學報告 2024 第四章表 4.1.3.2、4.1.3.3（p.288–289）',
+        legend: () => [...['annual', 'wet', 'dry'].map(k => [`background:${M_COL[k]}`, M_NAME[k]]), [null, '圓點與數字＝模式中位數｜色帶＝模式 5%–95% 範圍']] },
+      cdd: { draw: drawCdd, badge: '未來推估｜基期 1995–2014',
+        subtitle: () => '連續不降雨日數的增加幅度：北、中、南三區在所有情境下都變長',
+        caveat: '註：日雨量低於 1.0 mm 視為不降雨；報告未提供東部。', source: '來源：國家氣候變遷科學報告 2024 第四章 4.1.2 節（p.279–280）',
+        legend: () => Object.entries(S_COL).map(([k, c]) => [`border-radius:2px;background:${c}`, k + (k.startsWith('SSP') ? '（2041–2060）' : '')]) },
+      now: { draw: drawNow, badge: '歷史統計｜1949–2022', observed: true,
+        subtitle: () => '各區河川流量的豐枯比例：南部枯水期只占 11%，最依賴豐水期蓄水',
+        caveat: '註：現況統計，非未來推估。', source: '來源：國家氣候變遷科學報告 2024 第四章表 4.1.3.1（p.286）',
+        legend: () => [[`border-radius:2px;background:${M_COL.wet}`, '豐水期'], [`border-radius:2px;background:${M_COL.dry}`, '枯水期']] }
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(el => el.addEventListener('click', () => { state.view = el.dataset.view; render(true); }));
+    document.querySelectorAll('.seg-btn').forEach(el => el.addEventListener('click', () => { state[el.dataset.key] = el.dataset.val; render(true); }));
+    let lastW = 0;
+    new ResizeObserver(() => { const w = shellEl.clientWidth; if (w !== lastW) { const first = !lastW; lastW = w; render(first); } }).observe(shellEl);
+  </script>
+</body>
+</html>
