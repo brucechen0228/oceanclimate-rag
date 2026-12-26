@@ -1,0 +1,17 @@
+{
+  "id": "ch4_slope_collapse",
+  "title": "坡地衝擊：北、中、南部集水區平均崩塌率推估",
+  "chapter": "ch4",
+  "topics": [
+    "landslide",
+    "slope_disaster",
+    "extreme_rainfall"
+  ],
+  "format": "d3-html",
+  "entrypoint": "index.html",
+  "height": 520,
+  "source": "國家氣候變遷科學報告 2024 第四章 4.2.2 節（圖 4.2.2.1，p.314–316）",
+  "source_url": "https://tccip.ncdr.nat.gov.tw/",
+  "unit": "%",
+  "draft": false
+}

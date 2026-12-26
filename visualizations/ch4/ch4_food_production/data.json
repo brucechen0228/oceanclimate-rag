@@ -1,0 +1,81 @@
+{
+  "crops": [
+    {
+      "name": "水稻",
+      "mid": -13.0,
+      "end": -18.0,
+      "note": "生質量累積不足，穀粒充實不飽滿。"
+    },
+    {
+      "name": "玉米",
+      "mid": -10.0,
+      "end": -17.0,
+      "note": "RCP8.5 情境，相對基期。"
+    }
+  ],
+  "losses": [
+    {
+      "year": 2007,
+      "event": "聖帕颱風",
+      "type": "storm",
+      "area_ha": 1628,
+      "loss_thousand": 190070
+    },
+    {
+      "year": 2009,
+      "event": "莫拉克颱風",
+      "type": "storm",
+      "area_ha": 7129,
+      "loss_thousand": 3688615
+    },
+    {
+      "year": 2010,
+      "event": "凡那比颱風",
+      "type": "storm",
+      "area_ha": 850,
+      "loss_thousand": 718923
+    },
+    {
+      "year": 2011,
+      "event": "1–3 月低溫",
+      "type": "cold",
+      "area_ha": 794,
+      "loss_thousand": 232058
+    },
+    {
+      "year": 2015,
+      "event": "蘇迪勒颱風",
+      "type": "storm",
+      "area_ha": 269,
+      "loss_thousand": 114890
+    },
+    {
+      "year": 2016,
+      "event": "1 月寒害",
+      "type": "cold",
+      "area_ha": 11757,
+      "loss_thousand": 6631498
+    },
+    {
+      "year": 2017,
+      "event": "尼莎及海棠颱風",
+      "type": "storm",
+      "area_ha": 64,
+      "loss_thousand": 181411
+    },
+    {
+      "year": 2018,
+      "event": "0823 熱帶低壓",
+      "type": "storm",
+      "area_ha": 1056,
+      "loss_thousand": 470224
+    },
+    {
+      "year": 2021,
+      "event": "0812 西南氣流豪雨",
+      "type": "storm",
+      "area_ha": 2505,
+      "loss_thousand": 516948
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "ch4_coastal_inundation",
+  "title": "海岸衝擊：各縣市海平面溢淹與颱風暴潮、巨浪變化",
+  "chapter": "ch4",
+  "topics": [
+    "sea_level_rise",
+    "coastal_inundation",
+    "storm_surge",
+    "global_warming_level"
+  ],
+  "format": "d3-html",
+  "entrypoint": "index.html",
+  "height": 610,
+  "source": "國家氣候變遷科學報告 2024 第四章 4.3 節（表 4.3.2.1，p.333；4.3.3.3 節，p.336）",
+  "source_url": "https://tccip.ncdr.nat.gov.tw/",
+  "unit": "%",
+  "draft": false
+}
